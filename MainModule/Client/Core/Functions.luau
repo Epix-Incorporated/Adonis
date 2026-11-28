@@ -406,12 +406,14 @@ return function(Vargs, GetEnv)
 
 			local add; add = function(tab, child)
 				local good = Variables.GuiClasses.Cache[child.ClassName]
-
+				
 				if not good then
-					for _, v in Variables.GuiClasses do
-						if child:IsA(v) then
-							good = true
-						end
+					if child:IsA("GuiBase2d") or child:IsA("UIComponent") then
+						for _, v in service.ReflectionService:GetPropertiesOfClass(child.ClassName, {ExcludeDisplay = true}) do
+							if v.Serialized and not table.find(Variables.GuiProperties, v.Name) then
+								table.insert(Variables.GuiProperties, v.Name)
+							end
+						end; good = true
 					end
 				end
 
@@ -433,6 +435,7 @@ return function(Vargs, GetEnv)
 					table.insert(tab.Children, new)
 				end
 			end
+			
 			for _, v in service.PlayerGui:GetChildren() do
 				pcall(add, guis, v)
 			end
