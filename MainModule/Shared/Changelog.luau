@@ -1,7 +1,11 @@
 return {
-	"Version: 286";
+	"Version: 287";
 	"*Drag edges to expand*";
 	"*Report bugs/issues on our repository*";
+	"";
+	"[v287 2026-xx-xx xx:xx UTC] @Maintainer";
+	"(Git/jestemjaworr) Fix :orderedvote (#2219)";
+	"(Git/kaiserandaxl) Change GetGuiData Property/Class handling (#2225)";
 	"";
 	"[v286 2026-11-14 21:40 UTC] @Dimenpsyonal";
 	"Changes to :maketalk command";
