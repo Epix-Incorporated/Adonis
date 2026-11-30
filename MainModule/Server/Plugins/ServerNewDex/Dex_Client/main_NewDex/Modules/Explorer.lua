@@ -1,6 +1,6 @@
 --[[
 	Explorer App Module
-	
+
 	The main explorer interface
 ]]
 
@@ -2060,7 +2060,7 @@ local function main()
 				disconnect(obj[2])
 			end
 		end
-		
+
 		for obj in next,newNilRoots do
 			if not nilRoots[obj] then
 				nilRoots[obj] = {

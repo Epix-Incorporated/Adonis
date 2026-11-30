@@ -1,6 +1,6 @@
 --[[
 	Settings Module
-	
+
 	The Module to configure settings
 ]]
 

@@ -25,7 +25,7 @@ end
 -- Register Setting
 local function RegisterSetting(categoryTable, settingName, data)
 	categoryTable.Info[settingName] = data
-	
+
 	table.insert(categoryTable.Order, settingName)
 end
 
@@ -59,19 +59,19 @@ settingsInfo.Main.Order = {}
 
 	OnChange = function(newValue)
 		Settings.Main.ResetOnSpawn = newValue
-		
+
 		if (Main.LocalScript_Gui) then
 			Main.LocalScript_Gui.ResetOnSpawn = newValue
 		end
-		
+
 		if (Main.MainGui) then
 			Main.MainGui.ResetOnSpawn = newValue
 		end
-		
+
 		if (Lib.SidesGui) then
 			Lib.SidesGui.ResetOnSpawn = newValue
 		end
-		
+
 		if (Lib.StoredWindows) then
 			for k,v in pairs(Lib.StoredWindows) do
 				if (v.Gui) then
@@ -112,7 +112,7 @@ RegisterSetting(settingsInfo.Explorer, "ClickToSelect", {
 	desc = "Whether clicking will select parts";
 	defaultVal = false;
 	typeName = "boolean";
-	
+
 	OnChange = function(newValue)
 		Settings.Explorer.ClickToSelect = newValue
 		Apps.Explorer.InitClickToSelect()

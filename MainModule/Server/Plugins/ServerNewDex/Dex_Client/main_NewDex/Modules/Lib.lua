@@ -1,6 +1,6 @@
 --[[
 	Lib Module
-	
+
 	Container for functions and classes
 ]]
 

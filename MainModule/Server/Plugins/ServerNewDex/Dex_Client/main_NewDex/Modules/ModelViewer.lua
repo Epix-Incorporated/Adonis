@@ -1,6 +1,6 @@
 --[[
 	Model Viewer App Module
-	
+
 	A model viewer :3
 ]]
 

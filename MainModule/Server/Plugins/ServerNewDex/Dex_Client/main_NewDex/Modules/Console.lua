@@ -1,6 +1,6 @@
 --[[
 	Console App Module
-	
+
 	Yes this does not exist on original Dex
 	]]
 

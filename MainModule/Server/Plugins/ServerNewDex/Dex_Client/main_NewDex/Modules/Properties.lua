@@ -1,6 +1,6 @@
 --[[
  Properties App Module
- 
+
  The main properties interface
 ]]
 
