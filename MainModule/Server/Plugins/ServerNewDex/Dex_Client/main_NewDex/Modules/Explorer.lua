@@ -1870,8 +1870,8 @@ local function main()
 				local obj = node.Obj
 				local className = obj.ClassName
 
-				local name = RMD.Classes[className].Name
-				local summary = RMD.Classes[className].summary
+				local rmdEntry = RMD.Classes[className]
+				local summary = rmdEntry and rmdEntry.summary
 				local additionalDocs = {
 					Model = "A Model is a container object, it groups objects together and it's best used to hold collections of BaseParts.",
 					BasePart = "BasePart is an abstract base class for in-world objects that render and are physically simulated while in the Workspace.",
@@ -1880,7 +1880,7 @@ local function main()
 					Workspace = "Workspace is a service that holds objects that exist in the 3D world, effectively BaseParts and Attachments. While such objects are descendant of Workspace, they will be active.",
 				}
 
-				InstanceInfoWindow:SetTitle(name .. ' "' .. obj.Name .. '"')
+				InstanceInfoWindow:SetTitle(className .. ' "' .. obj.Name .. '"')
 
 				-- as far as I checked, only a few classes have summary for some reason
 				description.Text = summary

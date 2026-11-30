@@ -126,6 +126,7 @@ local function main()
 	Properties.PreviewSound = nil
 	Properties.AttributeContext = nil
 	Properties.AddAttributeWindow = nil
+	Properties.InitialInputText = nil -- Text shown when the current edit began
 
 	Properties.IgnoreProps = {
 		["DataModel"] = {
@@ -266,12 +267,18 @@ local function main()
 		"Rect",
 	}
 
+	-- Parses user input into a value of the property's type. Returns nil if it can't be parsed.
 	Properties.StringToValue = function(prop, str)
 		local typeData = prop.ValueType
 		local typeName = typeData.Name
 
-		if typeName == "string" or typeName == "Content" then
+		if typeName == "string" then
 			return str
+		elseif typeName == "Content" then
+			if str == "" then
+				return Content.none
+			end
+			return Content.fromUri(str:match("^%d+$") and "rbxassetid://" .. str or str)
 		elseif Properties.ToNumberTypes[typeName] then
 			return tonumber(str)
 		elseif typeName == "Vector2" then
@@ -335,6 +342,7 @@ local function main()
 		return nil
 	end
 
+	-- Formats a value of the property's type for display and editing
 	Properties.ValueToString = function(prop, val)
 		local typeData = prop.ValueType
 		local typeName = typeData.Name
@@ -343,6 +351,8 @@ local function main()
 			return Lib.ColorToBytes(val)
 		elseif typeName == "NumberRange" then
 			return val.Min .. ", " .. val.Max
+		elseif typeName == "Content" then
+			return val.Uri or ""
 		elseif typeData.Category == "Enum" then
 			-- For enums, extract just the name (e.g., "Enum.Material.Brick" -> "Brick")
 			return val.Name
@@ -2506,7 +2516,9 @@ local function main()
 
 			local prop = inputProp
 			inputProp = nil
-			local val = Properties.StringToValue(prop, inputTextBox.Text)
+			-- Displayed text can be lossy, so unedited text must never be written back
+			local edited = inputTextBox.Text ~= Properties.InitialInputText
+			local val = edited and Properties.StringToValue(prop, inputTextBox.Text)
 			if val then
 				Properties.SetProp(prop, val)
 			else
@@ -2522,6 +2534,7 @@ local function main()
 		Lib.ViewportTextBox.convert(inputTextBox)
 	end
 
+	-- Starts editing a property, opening the input or editor suited to its type
 	Properties.SetInputProp = function(prop, entryIndex, special)
 		local typeData = prop.ValueType
 		local typeName = typeData.Name
@@ -2534,6 +2547,7 @@ local function main()
 		end
 
 		inputProp = prop
+		Properties.InitialInputText = nil
 		if special then
 			if special == "color" then
 				if typeName == "Color3" then
@@ -2562,6 +2576,7 @@ local function main()
 				inputTextBox.Text = rawStr:gsub("-?%d+%.%d+", function(num)
 					return tostring(tonumber(("%." .. Settings.Properties.NumberRounding .. "f"):format(num)))
 				end)
+				Properties.InitialInputText = inputTextBox.Text
 				inputTextBox:CaptureFocus()
 			elseif typeData.Category == "Enum" then
 				Properties.DisplayEnumDropdown(entryIndex)
