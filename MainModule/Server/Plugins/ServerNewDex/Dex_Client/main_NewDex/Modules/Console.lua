@@ -41,7 +41,6 @@ local function main()
 
 	local OutputLimit = 500 -- Same as Roblox Console.
 
-	-- Instances: 29 | Scripts: 1 | Modules: 1 | Tags: 0
 	local G2L = {}
 
 	-- StarterGui.ScreenGui
@@ -63,108 +62,18 @@ local function main()
 	ConsoleFrame["Name"] = [[Console]]
 	ConsoleFrame["Position"] = UDim2.new(0, 0, 0, 0)
 
-	-- StarterGui.ScreenGui.Console.CommandLine
-	G2L["3"] = Lib.Frame.new().Gui --Instance.new("Frame", ConsoleFrame);
-	G2L["3"].Parent = ConsoleFrame
-	G2L["3"]["BorderSizePixel"] = 0
-	G2L["3"]["BackgroundColor3"] = Color3.fromRGB(37, 37, 37)
-	G2L["3"]["AnchorPoint"] = Vector2.new(0.5, 1)
-	G2L["3"]["ClipsDescendants"] = true
-	G2L["3"]["Size"] = UDim2.new(1, -8, 0, 22)
-	G2L["3"]["Position"] = UDim2.new(0.5, 0, 1, -5)
-	G2L["3"]["BorderColor3"] = Color3.fromRGB(0, 0, 0)
-	G2L["3"]["Name"] = [[CommandLine]]
-
-	-- StarterGui.ScreenGui.Console.CommandLine.UIStroke
-	G2L["4"] = Instance.new("UIStroke")
-	G2L["4"].Parent = G2L["3"]
-	G2L["4"]["Transparency"] = 0.65
-	G2L["4"]["Thickness"] = 1.25
-
-	-- StarterGui.ScreenGui.Console.CommandLine.ScrollingFrame
-	G2L["5"] = Instance.new("ScrollingFrame")
-	G2L["5"].Parent = G2L["3"]
-	G2L["5"]["Active"] = true
-	G2L["5"]["ScrollingDirection"] = Enum.ScrollingDirection.X
-	G2L["5"]["BorderSizePixel"] = 0
-	G2L["5"]["CanvasSize"] = UDim2.new(0, 0, 0, 0)
-	G2L["5"]["ElasticBehavior"] = Enum.ElasticBehavior.Never
-	G2L["5"]["TopImage"] = [[rbxasset://textures/ui/Scroll/scroll-middle.png]]
-	G2L["5"]["BackgroundColor3"] = Color3.fromRGB(255, 255, 255)
-	G2L["5"]["HorizontalScrollBarInset"] = Enum.ScrollBarInset.Always
-	G2L["5"]["BottomImage"] = [[rbxasset://textures/ui/Scroll/scroll-middle.png]]
-	G2L["5"]["AutomaticCanvasSize"] = Enum.AutomaticSize.X
-	G2L["5"]["Size"] = UDim2.new(1, 0, 1, 0)
-	G2L["5"]["ScrollBarImageColor3"] = Color3.fromRGB(57, 57, 57)
-	G2L["5"]["BorderColor3"] = Color3.fromRGB(0, 0, 0)
-	G2L["5"]["ScrollBarThickness"] = 2
-	G2L["5"]["BackgroundTransparency"] = 1
-
-	-- StarterGui.ScreenGui.Console.CommandLine.ScrollingFrame.TextBox
-	G2L["6"] = Instance.new("TextBox")
-	G2L["6"].Parent = G2L["5"]
-	G2L["6"]["CursorPosition"] = -1
-	G2L["6"]["TextXAlignment"] = Enum.TextXAlignment.Left
-	G2L["6"]["PlaceholderColor3"] = Color3.fromRGB(211, 211, 211)
-	G2L["6"]["BorderSizePixel"] = 0
-	G2L["6"]["TextSize"] = 13
-	G2L["6"]["TextColor3"] = Color3.fromRGB(211, 211, 211)
-	G2L["6"]["BackgroundColor3"] = Color3.fromRGB(255, 255, 255)
-	G2L["6"]["FontFace"] =
-		Font.new([[rbxasset://fonts/families/Inconsolata.json]], Enum.FontWeight.Regular, Enum.FontStyle.Normal)
-	G2L["6"]["AutomaticSize"] = Enum.AutomaticSize.X
-	G2L["6"]["ClearTextOnFocus"] = false
-	G2L["6"]["PlaceholderText"] = [[Run a command]]
-	G2L["6"]["Size"] = UDim2.new(0, 246, 0, 22)
-	G2L["6"]["BorderColor3"] = Color3.fromRGB(0, 0, 0)
-	G2L["6"]["Text"] = [[]]
-	G2L["6"]["BackgroundTransparency"] = 1
-
-	-- StarterGui.ScreenGui.Console.CommandLine.ScrollingFrame.TextBox.UIPadding
-	G2L["7"] = Instance.new("UIPadding")
-	G2L["7"].Parent = G2L["6"]
-	G2L["7"]["PaddingLeft"] = UDim.new(0, 7)
-
-	-- StarterGui.ScreenGui.Console.CommandLine.ScrollingFrame.Highlight
-	G2L["8"] = Instance.new("TextLabel")
-	G2L["8"].Parent = G2L["5"]
-	G2L["8"]["Interactable"] = false
-	G2L["8"]["ZIndex"] = 2
-	G2L["8"]["BorderSizePixel"] = 0
-	G2L["8"]["TextSize"] = 13
-	G2L["8"]["TextXAlignment"] = Enum.TextXAlignment.Left
-	G2L["8"]["BackgroundColor3"] = Color3.fromRGB(255, 255, 255)
-	G2L["8"]["FontFace"] =
-		Font.new([[rbxasset://fonts/families/Inconsolata.json]], Enum.FontWeight.Regular, Enum.FontStyle.Normal)
-	G2L["8"]["TextColor3"] = Color3.fromRGB(255, 255, 255)
-	G2L["8"]["BackgroundTransparency"] = 1
-	G2L["8"]["RichText"] = true
-	G2L["8"]["Size"] = UDim2.new(0, 246, 0, 22)
-	G2L["8"]["BorderColor3"] = Color3.fromRGB(0, 0, 0)
-	G2L["8"]["Text"] = [[]]
-	G2L["8"]["Selectable"] = true
-	G2L["8"]["AutomaticSize"] = Enum.AutomaticSize.X
-	G2L["8"]["Name"] = [[Highlight]]
-
-	-- StarterGui.ScreenGui.Console.CommandLine.ScrollingFrame.Highlight.UIPadding
-	G2L["9"] = Instance.new("UIPadding")
-	G2L["9"].Parent = G2L["8"]
-	G2L["9"]["PaddingLeft"] = UDim.new(0, 7)
-
 	G2L["backgroundOutput"] = Instance.new("Frame")
 	G2L["backgroundOutput"].Parent = ConsoleFrame
 	G2L["backgroundOutput"]["BorderSizePixel"] = 0
 	G2L["backgroundOutput"]["BackgroundColor3"] = Color3.fromRGB(36, 36, 36)
 	G2L["backgroundOutput"]["Name"] = [[BackgroundOutput]]
 	G2L["backgroundOutput"]["AnchorPoint"] = Vector2.new(0, 0)
-	G2L["backgroundOutput"]["Size"] = UDim2.new(1, -8, 1, -55)
 	G2L["backgroundOutput"]["Position"] = UDim2.new(0, 4, 0, 23)
 	G2L["backgroundOutput"]["BorderColor3"] = Color3.fromRGB(0, 0, 0)
 	G2L["backgroundOutput"]["ZIndex"] = 1
 
 	local scrollbar = Lib.ScrollBar.new()
 	scrollbar.Gui.Parent = ConsoleFrame
-	scrollbar.Gui.Size = UDim2.new(0, 16, 1, -55)
 	scrollbar.Gui.Position = UDim2.new(1, -20, 0, 23)
 	scrollbar.Gui.Up.ZIndex = 3
 	scrollbar.Gui.Down.ZIndex = 3
@@ -183,12 +92,20 @@ local function main()
 	G2L["a"]["BottomImage"] = ""
 	G2L["a"]["AnchorPoint"] = Vector2.new(0, 0)
 	G2L["a"]["AutomaticCanvasSize"] = Enum.AutomaticSize.Y
-	G2L["a"]["Size"] = UDim2.new(1, -8, 1, -55)
 	G2L["a"]["Position"] = UDim2.new(0, 4, 0, 23)
 	G2L["a"]["BorderColor3"] = Color3.fromRGB(0, 0, 0)
 	G2L["a"].ScrollBarImageColor3 = Color3.fromRGB(70, 70, 70)
 	G2L["a"]["ScrollBarThickness"] = 16
 	G2L["a"]["ZIndex"] = 1
+
+	-- Space left under the output
+	local function setBottomPadding(padding)
+		local offset = -23 - padding
+		G2L["backgroundOutput"].Size = UDim2.new(1, -8, 1, offset)
+		G2L["a"].Size = UDim2.new(1, -8, 1, offset)
+		scrollbar.Gui.Size = UDim2.new(0, 16, 1, offset)
+	end
+	setBottomPadding(4)
 
 	if Settings.Window.Transparency then
 		G2L["a"].BackgroundTransparency = Settings.Window.Transparency
@@ -437,478 +354,7 @@ local function main()
 	G2L["23"]["PaddingTop"] = UDim.new(0, 1)
 	G2L["23"]["PaddingBottom"] = UDim.new(0, 1)
 
-	-- StarterGui.ScreenGui.Console.ExecuteConfirmation
-	G2L["24"] = Instance.new("Frame")
-	G2L["24"].Parent = ConsoleFrame
-	G2L["24"]["BorderSizePixel"] = 0
-	G2L["24"]["BackgroundColor3"] = Color3.fromRGB(40, 40, 40)
-	G2L["24"]["AnchorPoint"] = Vector2.new(0.5, 0.5)
-	G2L["24"]["Size"] = UDim2.new(0.85, 0, 0, 170)
-	G2L["24"]["Position"] = UDim2.new(0.5, 0, 0.5, 0)
-	G2L["24"]["BorderColor3"] = Color3.fromRGB(0, 0, 0)
-	G2L["24"]["Name"] = [[ExecuteConfirmation]]
-	G2L["24"]["Visible"] = false
-	G2L["24"]["ZIndex"] = 100
-
-	-- StarterGui.ScreenGui.Console.ExecuteConfirmation.UIStroke
-	G2L["25"] = Instance.new("UIStroke")
-	G2L["25"].Parent = G2L["24"]
-	G2L["25"]["Color"] = Color3.fromRGB(70, 70, 70)
-	G2L["25"]["Thickness"] = 2
-
-	-- StarterGui.ScreenGui.Console.ExecuteConfirmation.Title
-	G2L["26"] = Instance.new("TextLabel")
-	G2L["26"].Parent = G2L["24"]
-	G2L["26"]["BorderSizePixel"] = 0
-	G2L["26"]["BackgroundColor3"] = Color3.fromRGB(255, 255, 255)
-	G2L["26"]["TextSize"] = 16
-	G2L["26"]["FontFace"] = Font.new([[rbxasset://fonts/families/SourceSansPro.json]], Enum.FontWeight.Bold, Enum.FontStyle.Normal)
-	G2L["26"]["TextColor3"] = Color3.fromRGB(255, 85, 85)
-	G2L["26"]["BackgroundTransparency"] = 1
-	G2L["26"]["Size"] = UDim2.new(1, 0, 0, 20)
-	G2L["26"]["BorderColor3"] = Color3.fromRGB(0, 0, 0)
-	G2L["26"]["Text"] = [[⚠ WARNING: Code Execution ⚠]]
-	G2L["26"]["Name"] = [[Title]]
-	G2L["26"]["ZIndex"] = 101
-
-	-- StarterGui.ScreenGui.Console.ExecuteConfirmation.Warning
-	G2L["27"] = Instance.new("TextLabel")
-	G2L["27"].Parent = G2L["24"]
-	G2L["27"]["BorderSizePixel"] = 0
-	G2L["27"]["BackgroundColor3"] = Color3.fromRGB(255, 255, 255)
-	G2L["27"]["TextSize"] = 11
-	G2L["27"]["FontFace"] = Font.new([[rbxasset://fonts/families/SourceSansPro.json]], Enum.FontWeight.Regular, Enum.FontStyle.Normal)
-	G2L["27"]["TextColor3"] = Color3.fromRGB(255, 200, 100)
-	G2L["27"]["BackgroundTransparency"] = 1
-	G2L["27"]["Size"] = UDim2.new(1, -10, 0, 30)
-	G2L["27"]["Position"] = UDim2.new(0, 5, 0, 22)
-	G2L["27"]["BorderColor3"] = Color3.fromRGB(0, 0, 0)
-	G2L["27"]["Text"] = [[Executing arbitrary code can be dangerous and may harm your game or account. Only execute code you understand and trust.]]
-	G2L["27"]["Name"] = [[Warning]]
-	G2L["27"]["TextWrapped"] = true
-	G2L["27"]["ZIndex"] = 101
-
-	-- StarterGui.ScreenGui.Console.ExecuteConfirmation.Context
-	G2L["27b"] = Instance.new("TextLabel")
-	G2L["27b"].Parent = G2L["24"]
-	G2L["27b"]["BorderSizePixel"] = 0
-	G2L["27b"]["BackgroundColor3"] = Color3.fromRGB(255, 255, 255)
-	G2L["27b"]["TextSize"] = 11
-	G2L["27b"]["FontFace"] = Font.new([[rbxasset://fonts/families/SourceSansPro.json]], Enum.FontWeight.Bold, Enum.FontStyle.Normal)
-	G2L["27b"]["TextColor3"] = Color3.fromRGB(150, 200, 255)
-	G2L["27b"]["BackgroundTransparency"] = 1
-	G2L["27b"]["Size"] = UDim2.new(1, 0, 0, 15)
-	G2L["27b"]["Position"] = UDim2.new(0, 0, 0, 54)
-	G2L["27b"]["BorderColor3"] = Color3.fromRGB(0, 0, 0)
-	G2L["27b"]["Text"] = [[Execution Context: Client]]
-	G2L["27b"]["Name"] = [[Context]]
-	G2L["27b"]["ZIndex"] = 101
-
-	-- StarterGui.ScreenGui.Console.ExecuteConfirmation.CodePreview
-	G2L["28"] = Instance.new("ScrollingFrame")
-	G2L["28"].Parent = G2L["24"]
-	G2L["28"]["Active"] = true
-	G2L["28"]["BorderSizePixel"] = 0
-	G2L["28"]["BackgroundColor3"] = Color3.fromRGB(30, 30, 30)
-	G2L["28"]["Size"] = UDim2.new(1, -20, 0, 50)
-	G2L["28"]["Position"] = UDim2.new(0, 10, 0, 72)
-	G2L["28"]["BorderColor3"] = Color3.fromRGB(0, 0, 0)
-	G2L["28"]["ScrollBarThickness"] = 4
-	G2L["28"]["Name"] = [[CodePreview]]
-	G2L["28"]["ZIndex"] = 101
-
-	-- StarterGui.ScreenGui.Console.ExecuteConfirmation.CodePreview.TextLabel
-	G2L["29"] = Instance.new("TextLabel")
-	G2L["29"].Parent = G2L["28"]
-	G2L["29"]["BorderSizePixel"] = 0
-	G2L["29"]["TextXAlignment"] = Enum.TextXAlignment.Left
-	G2L["29"]["TextYAlignment"] = Enum.TextYAlignment.Top
-	G2L["29"]["BackgroundColor3"] = Color3.fromRGB(255, 255, 255)
-	G2L["29"]["TextSize"] = 12
-	G2L["29"]["FontFace"] = Font.new([[rbxasset://fonts/families/Inconsolata.json]], Enum.FontWeight.Regular, Enum.FontStyle.Normal)
-	G2L["29"]["TextColor3"] = Color3.fromRGB(255, 255, 255)
-	G2L["29"]["BackgroundTransparency"] = 1
-	G2L["29"]["AutomaticSize"] = Enum.AutomaticSize.XY
-	G2L["29"]["Size"] = UDim2.new(1, -10, 1, 0)
-	G2L["29"]["BorderColor3"] = Color3.fromRGB(0, 0, 0)
-	G2L["29"]["Text"] = [[print("hello")]]
-	G2L["29"]["ZIndex"] = 102
-
-	-- StarterGui.ScreenGui.Console.ExecuteConfirmation.CodePreview.TextLabel.UIPadding
-	G2L["30"] = Instance.new("UIPadding")
-	G2L["30"].Parent = G2L["29"]
-	G2L["30"]["PaddingTop"] = UDim.new(0, 5)
-	G2L["30"]["PaddingRight"] = UDim.new(0, 5)
-	G2L["30"]["PaddingLeft"] = UDim.new(0, 5)
-	G2L["30"]["PaddingBottom"] = UDim.new(0, 5)
-
-	-- StarterGui.ScreenGui.Console.ExecuteConfirmation.Confirm
-	G2L["31"] = Instance.new("TextButton")
-	G2L["31"].Parent = G2L["24"]
-	G2L["31"]["BorderSizePixel"] = 0
-	G2L["31"]["BackgroundColor3"] = Color3.fromRGB(40, 120, 40)
-	G2L["31"]["TextSize"] = 14
-	G2L["31"]["FontFace"] = Font.new([[rbxasset://fonts/families/SourceSansPro.json]], Enum.FontWeight.Bold, Enum.FontStyle.Normal)
-	G2L["31"]["TextColor3"] = Color3.fromRGB(255, 255, 255)
-	G2L["31"]["Size"] = UDim2.new(0.45, 0, 0, 25)
-	G2L["31"]["Name"] = [[Confirm]]
-	G2L["31"]["BorderColor3"] = Color3.fromRGB(0, 0, 0)
-	G2L["31"]["Text"] = [[Execute]]
-	G2L["31"]["Position"] = UDim2.new(0.05, 0, 1, -32)
-	G2L["31"]["ZIndex"] = 101
-
-	-- StarterGui.ScreenGui.Console.ExecuteConfirmation.Cancel
-	G2L["32"] = Instance.new("TextButton")
-	G2L["32"].Parent = G2L["24"]
-	G2L["32"]["BorderSizePixel"] = 0
-	G2L["32"]["BackgroundColor3"] = Color3.fromRGB(120, 40, 40)
-	G2L["32"]["TextSize"] = 14
-	G2L["32"]["FontFace"] = Font.new([[rbxasset://fonts/families/SourceSansPro.json]], Enum.FontWeight.Bold, Enum.FontStyle.Normal)
-	G2L["32"]["TextColor3"] = Color3.fromRGB(255, 255, 255)
-	G2L["32"]["Size"] = UDim2.new(0.45, 0, 0, 25)
-	G2L["32"]["Name"] = [[Cancel]]
-	G2L["32"]["BorderColor3"] = Color3.fromRGB(0, 0, 0)
-	G2L["32"]["Text"] = [[Cancel]]
-	G2L["32"]["Position"] = UDim2.new(0.5, 0, 1, -32)
-	G2L["32"]["ZIndex"] = 101
-
-	-- StarterGui.ScreenGui.ConsoleHandler
-	G2L["1c"] = Instance.new("LocalScript")
-	G2L["1c"].Parent = G2L["1"]
-	G2L["1c"]["Name"] = [[ConsoleHandler]]
-
-	-- StarterGui.ScreenGui.ConsoleHandler.SyntaxHighlighter
-	G2L["1d"] = Instance.new("ModuleScript")
-	G2L["1d"].Parent = G2L["1c"]
-	G2L["1d"]["Name"] = [[SyntaxHighlighter]]
-
-	-- Require G2L wrapper
-	local G2L_REQUIRE = require
-	local G2L_MODULES = {}
-	local function require(Module: ModuleScript)
-		local ModuleState = G2L_MODULES[Module]
-		if ModuleState then
-			if not ModuleState.Required then
-				ModuleState.Required = true
-				ModuleState.Value = ModuleState.Closure()
-			end
-			return ModuleState.Value
-		end
-		return G2L_REQUIRE(Module)
-	end
-
-	G2L_MODULES[G2L["1d"]] = {
-		Closure = function()
-			local script = G2L["1d"]
-			local highlighter = {}
-			local keywords = {
-				lua = {
-					"and",
-					"break",
-					"or",
-					"else",
-					"elseif",
-					"if",
-					"then",
-					"until",
-					"repeat",
-					"while",
-					"do",
-					"for",
-					"in",
-					"end",
-					"local",
-					"return",
-					"function",
-					"export",
-				},
-				rbx = {
-					"game",
-					"workspace",
-					"script",
-					"math",
-					"string",
-					"table",
-					"task",
-					"wait",
-					"select",
-					"next",
-					"Enum",
-					"error",
-					"warn",
-					"tick",
-					"assert",
-					"shared",
-					"loadstring",
-					"tonumber",
-					"tostring",
-					"type",
-					"typeof",
-					"unpack",
-					"print",
-					"Instance",
-					"CFrame",
-					"Vector3",
-					"Vector2",
-					"Color3",
-					"UDim",
-					"UDim2",
-					"Ray",
-					"BrickColor",
-					"OverlapParams",
-					"RaycastParams",
-					"Axes",
-					"Random",
-					"Region3",
-					"Rect",
-					"TweenInfo",
-					"collectgarbage",
-					"not",
-					"utf8",
-					"pcall",
-					"xpcall",
-					"_G",
-					"setmetatable",
-					"getmetatable",
-					"os",
-					"pairs",
-					"ipairs",
-				},
-				exploit = {
-					"hookmetamethod",
-					"hookfunction",
-					"getgc",
-					"filtergc",
-					"Drawing",
-					"getgenv",
-					"getsenv",
-					"getrenv",
-					"getfenv",
-					"setfenv",
-					"decompile",
-					"saveinstance",
-					"getrawmetatable",
-					"setrawmetatable",
-					"checkcaller",
-					"cloneref",
-					"clonefunction",
-					"iscclosure",
-					"islclosure",
-					"isexecutorclosure",
-					"newcclosure",
-					"getfunctionhash",
-					"crypt",
-					"writefile",
-					"appendfile",
-					"loadfile",
-					"readfile",
-					"listfiles",
-					"makefolder",
-					"isfolder",
-					"isfile",
-					"delfile",
-					"delfolder",
-					"getcustomasset",
-					"fireclickdetector",
-					"firetouchinterest",
-					"fireproximityprompt",
-				},
-				operators = {
-					"#",
-					"+",
-					"-",
-					"*",
-					"%",
-					"/",
-					"^",
-					"=",
-					"~",
-					"=",
-					"<",
-					">",
-					",",
-					".",
-					"(",
-					")",
-					"{",
-					"}",
-					"[",
-					"]",
-					";",
-					":",
-				},
-			}
-
-			local colors = {
-				numbers = Color3.fromRGB(255, 198, 0),
-				boolean = Color3.fromRGB(255, 198, 0),
-				operator = Color3.fromRGB(204, 204, 204),
-				lua = Color3.fromRGB(132, 214, 247),
-				exploit = Color3.fromRGB(171, 84, 247),
-				rbx = Color3.fromRGB(248, 109, 124),
-				str = Color3.fromRGB(173, 241, 132),
-				comment = Color3.fromRGB(102, 102, 102),
-				null = Color3.fromRGB(255, 198, 0),
-				call = Color3.fromRGB(253, 251, 172),
-				self_call = Color3.fromRGB(253, 251, 172),
-				local_color = Color3.fromRGB(248, 109, 115),
-				function_color = Color3.fromRGB(248, 109, 115),
-				self_color = Color3.fromRGB(248, 109, 115),
-				local_property = Color3.fromRGB(97, 161, 241),
-			}
-
-			local function createKeywordSet(keywords)
-				local keywordSet = {}
-				for _, keyword in ipairs(keywords) do
-					keywordSet[keyword] = true
-				end
-				return keywordSet
-			end
-
-			local luaSet = createKeywordSet(keywords.lua)
-			local exploitSet = createKeywordSet(keywords.exploit)
-			local rbxSet = createKeywordSet(keywords.rbx)
-			local operatorsSet = createKeywordSet(keywords.operators)
-
-			local function getHighlight(tokens, index)
-				local token = tokens[index]
-
-				if colors[token .. "_color"] then
-					return colors[token .. "_color"]
-				end
-
-				if tonumber(token) then
-					return colors.numbers
-				elseif token == "nil" then
-					return colors.null
-				elseif token:sub(1, 2) == "--" then
-					return colors.comment
-				elseif operatorsSet[token] then
-					return colors.operator
-				elseif luaSet[token] then
-					return colors.rbx
-				elseif rbxSet[token] then
-					return colors.lua
-				elseif exploitSet[token] then
-					return colors.exploit
-				elseif token:sub(1, 1) == '"' or token:sub(1, 1) == "'" then
-					return colors.str
-				elseif token == "true" or token == "false" then
-					return colors.boolean
-				end
-
-				if tokens[index + 1] == "(" then
-					if tokens[index - 1] == ":" then
-						return colors.self_call
-					end
-
-					return colors.call
-				end
-
-				if tokens[index - 1] == "." then
-					if tokens[index - 2] == "Enum" then
-						return colors.rbx
-					end
-
-					return colors.local_property
-				end
-			end
-
-			function highlighter.run(source)
-				local tokens = {}
-				local currentToken = ""
-
-				local inString = false
-				local inComment = false
-				local commentPersist = false
-
-				for i = 1, #source do
-					local character = source:sub(i, i)
-
-					if inComment then
-						if character == "\n" and not commentPersist then
-							table.insert(tokens, currentToken)
-							table.insert(tokens, character)
-							currentToken = ""
-
-							inComment = false
-						elseif source:sub(i - 1, i) == "]]" and commentPersist then
-							currentToken ..= "]"
-
-							table.insert(tokens, currentToken)
-							currentToken = ""
-
-							inComment = false
-							commentPersist = false
-						else
-							currentToken = currentToken .. character
-						end
-					elseif inString then
-						currentToken = currentToken .. character
-						if (character == inString and source:sub(i - 1, i - 1) ~= "\\") or character == "\n" then
-							inString = false
-						end
-					else
-						local shouldInsertToken = false
-						local shouldInsertCharacter = false
-
-						if source:sub(i, i + 1) == "--" then
-							table.insert(tokens, currentToken)
-							currentToken = "-"
-							inComment = true
-							commentPersist = source:sub(i + 2, i + 3) == "[["
-						elseif character == '"' or character == "'" then
-							table.insert(tokens, currentToken)
-							currentToken = character
-							inString = character
-						elseif operatorsSet[character] or character:match("%s") then
-							shouldInsertToken = true
-							shouldInsertCharacter = true
-						elseif character:match("[%w_]") then
-							currentToken = currentToken .. character
-						end
-
-						if shouldInsertToken then
-							table.insert(tokens, currentToken)
-							if shouldInsertCharacter then
-								table.insert(tokens, character)
-							end
-							currentToken = ""
-						end
-					end
-				end
-
-				table.insert(tokens, currentToken)
-
-				local highlighted = {}
-
-				for i, token in ipairs(tokens) do
-					local highlight = getHighlight(tokens, i)
-
-					if highlight then
-						local syntax = string.format(
-							'<font color = "#%s">%s</font>',
-							highlight:ToHex(),
-							token:gsub("<", "&lt;"):gsub(">", "&gt;")
-						)
-
-						table.insert(highlighted, syntax)
-					else
-						table.insert(highlighted, token)
-					end
-				end
-
-				return table.concat(highlighted)
-			end
-
-			return highlighter
-		end,
-	}
-
 	Console.Init = function()
-		-- StarterGui.ScreenGui.ConsoleHandler
-		local script = G2L["1c"]
-
 		local CtrlScroll = false
 		local AutoScroll = false
 		local IsServerMode = false -- false = Client mode, true = Server mode
@@ -916,14 +362,6 @@ local function main()
 		-- Separate log histories for client and server
 		local ClientLogHistory = {} -- Stores client logs when switching to server mode
 		local ServerLogHistory = {} -- Stores server logs when switching to client mode
-
-		-- Command history for up/down arrow navigation
-		local CommandHistory = {} -- Stores executed commands
-		local CommandHistoryIndex = 0 -- Current position in history (0 = no history selected)
-		local MAX_COMMAND_HISTORY = 50
-
-		-- Warning prompt state
-		local HasShownExecutionWarning = false
 
 		local LogService = game:GetService("LogService")
 		local Players = game:GetService("Players")
@@ -935,7 +373,6 @@ local function main()
 		local Dex_LogEvent = ReplicatedStorage:WaitForChild("NewDex_LogEvent") :: RemoteEvent
 
 		local Console = ConsoleFrame
-		local SyntaxHighlightingModule = require(script.SyntaxHighlighter)
 		local OutputTextSize = Console.Output.OutputTextSize
 
 		local function Tween(obj, info, prop)
@@ -1312,136 +749,24 @@ local function main()
 			end
 		end)
 
-		local isNavigatingHistory = false -- Flag to prevent text change from resetting index
+		-- Plugins can put modules in here
+		local consoleData = {
+			Frame = ConsoleFrame,
+			Lib = Lib,
+			createSimple = createSimple,
+			SetBottomPadding = setBottomPadding,
+			IsServerMode = function()
+				return IsServerMode
+			end,
+		}
 
-		Console.CommandLine.ScrollingFrame.TextBox:GetPropertyChangedSignal("Text"):Connect(function()
-			local oneliner = string.gsub(Console.CommandLine.ScrollingFrame.TextBox.Text, "\n", "    ")
-			Console.CommandLine.ScrollingFrame.TextBox.Text = oneliner
-
-			Console.CommandLine.ScrollingFrame.Highlight.Text =
-				SyntaxHighlightingModule.run(Console.CommandLine.ScrollingFrame.TextBox.Text)
-
-			-- Reset history index when user manually types (not from arrow navigation)
-			if not isNavigatingHistory and Console.CommandLine.ScrollingFrame.TextBox:IsFocused() then
-				CommandHistoryIndex = 0
+		for _, module in ipairs(script:GetChildren()) do
+			if module:IsA("ModuleScript") then
+				task.spawn(function()
+					require(module)(consoleData)
+				end)
 			end
-		end)
-
-		-- Function to execute code (called after confirmation)
-		local function executeCode(code)
-			print("> " .. code)
-
-			-- Add to command history
-			table.insert(CommandHistory, code)
-			if #CommandHistory > MAX_COMMAND_HISTORY then
-				table.remove(CommandHistory, 1)
-			end
-			CommandHistoryIndex = 0 -- Reset history index
-
-			-- Execute on server or client based on mode
-			if IsServerMode then
-				-- Execute on server
-				local success, err = Dex_RemoteFunction:InvokeServer("Loadstring", code)
-				if not success and err then
-					warn("Server execution error: " .. tostring(err))
-				end
-			else
-				-- Execute on client through Adonis (checks CodeExecution setting)
-				-- Remote.LoadCode handles all the bytecode compilation and client execution
-				local success = Dex_RemoteFunction:InvokeServer("LoadstringClient", code)
-				if not success then
-					warn("Client execution failed - check if CodeExecution is enabled")
-				end
-			end
-
-			Console.CommandLine.ScrollingFrame.TextBox.Text = ""
-
-			-- Re-focus the textbox after executing command
-			task.defer(function()
-				Console.CommandLine.ScrollingFrame.TextBox:CaptureFocus()
-			end)
 		end
-
-		-- Show confirmation dialog (only first time)
-		Console.CommandLine.ScrollingFrame.TextBox.FocusLost:Connect(function(enterPressed)
-			if enterPressed and Console.CommandLine.ScrollingFrame.TextBox.Text ~= "" then
-				local code = Console.CommandLine.ScrollingFrame.TextBox.Text
-
-				if not HasShownExecutionWarning then
-					-- First time: Show warning dialog
-					Console.ExecuteConfirmation.CodePreview.TextLabel.Text = code
-					Console.ExecuteConfirmation.Context.Text = "Execution Context: " .. (IsServerMode and "Server" or "Client")
-					Console.ExecuteConfirmation.Visible = true
-				else
-					-- Already warned: Execute directly
-					executeCode(code)
-				end
-			end
-		end)
-
-		-- Confirmation dialog - Confirm button
-		Console.ExecuteConfirmation.Confirm.MouseButton1Click:Connect(function()
-			local code = Console.ExecuteConfirmation.CodePreview.TextLabel.Text
-			Console.ExecuteConfirmation.Visible = false
-			HasShownExecutionWarning = true -- Mark as shown
-			executeCode(code)
-		end)
-
-		-- Confirmation dialog - Cancel button
-		Console.ExecuteConfirmation.Cancel.MouseButton1Click:Connect(function()
-			Console.ExecuteConfirmation.Visible = false
-			-- Re-focus the textbox
-			task.defer(function()
-				Console.CommandLine.ScrollingFrame.TextBox:CaptureFocus()
-			end)
-		end)
-
-		UserInputService.InputBegan:Connect(function(input, gameProcessed)
-			-- if gameProcessed then
-			-- 	return
-			-- end
-
-			if Console.CommandLine.ScrollingFrame.TextBox:IsFocused() then
-				if input.KeyCode == Enum.KeyCode.Up then
-					-- Navigate to older command
-					if #CommandHistory > 0 and CommandHistoryIndex < #CommandHistory then
-						CommandHistoryIndex = CommandHistoryIndex + 1
-						local historyItem = CommandHistory[#CommandHistory - CommandHistoryIndex + 1]
-						isNavigatingHistory = true
-						Console.CommandLine.ScrollingFrame.TextBox.Text = historyItem
-						-- Move cursor to end after text is set
-						task.spawn(function()
-							task.wait()
-							Console.CommandLine.ScrollingFrame.TextBox.CursorPosition = #historyItem + 1
-							isNavigatingHistory = false
-						end)
-					end
-				elseif input.KeyCode == Enum.KeyCode.Down then
-					-- Navigate to newer command
-					if CommandHistoryIndex > 0 then
-						CommandHistoryIndex = CommandHistoryIndex - 1
-						isNavigatingHistory = true
-						if CommandHistoryIndex == 0 then
-							-- Back to empty
-							Console.CommandLine.ScrollingFrame.TextBox.Text = ""
-							task.spawn(function()
-								task.wait()
-								isNavigatingHistory = false
-							end)
-						else
-							local historyItem = CommandHistory[#CommandHistory - CommandHistoryIndex + 1]
-							Console.CommandLine.ScrollingFrame.TextBox.Text = historyItem
-							-- Move cursor to end after text is set
-							task.spawn(function()
-								task.wait()
-								Console.CommandLine.ScrollingFrame.TextBox.CursorPosition = #historyItem + 1
-								isNavigatingHistory = false
-							end)
-						end
-					end
-				end
-			end
-		end)
 	end
 
 	return Console

@@ -47,7 +47,6 @@ DefaultSettings = (function()
 			ShowDeprecated = false,
 			ShowHidden = false,
 			ClearOnFocus = false,
-			LoadstringInput = true,
 			NumberRounding = 3,
 			ShowAttributes = false,
 			MaxAttributes = 50,

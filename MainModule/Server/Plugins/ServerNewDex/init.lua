@@ -11,7 +11,6 @@ return function(Vargs)
 	local Logs = Server.Logs
 	local Remote = Server.Remote
 	local Admin = Server.Admin
-	local Core = Server.Core
 
 	local ServerNewDex = {}
 
@@ -204,37 +203,15 @@ return function(Vargs)
 			return true
 		end,
 
-		loadstring = function(Player: Player, args, realPlr: Player)
-			assert(Settings.CodeExecution, "CodeExecution must be enabled for this to work.")
-			-- Compile to bytecode and validate
-			local bytecode = Core.Bytecode(assert(args[1], "Missing Script code (argument #1)"))
-			assert(
-				string.find(bytecode, "\27Lua"),
-				`Script unable to be created: {string.gsub(bytecode, "Loadstring%.LuaX:%d+:", "")}`
-			)
-
-			-- Create and run the script
-			local cl = Core.NewScript("Script", args[1], true)
-			cl.Name = "[Adonis] Script"
-			cl.Disabled = false
-			cl.Parent = Service.ServerScriptService
-
-			return true
-		end,
-
-		loadstringclient = function(Player: Player, args, realPlr: Player)
-			assert(Settings.CodeExecution, "CodeExecution must be enabled for this to work.")
-			-- Use Adonis's Remote.LoadCode to execute on client
-			-- This handles bytecode compilation and client execution automatically
-			Remote.LoadCode(realPlr, args[1], false)
-			return true
-		end,
-
 		getserverloghistory = function(_Player: Player, _args, realPlr: Player)
 			-- Send complete server log history to client
 			return ServerLogHistory
 		end,
 	}
+
+	-- For config plugins
+	ServerNewDex.Actions = Actions
+	Variables.NewDex = ServerNewDex
 
 	function ServerNewDex.MakeEvent()
 		if not Event then
