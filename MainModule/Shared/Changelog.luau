@@ -1,7 +1,11 @@
 return {
-	"Version: 287";
+	"Version: 288";
 	"*Drag edges to expand*";
 	"*Report bugs/issues on our repository*";
+	"";
+	"[v288 2026-xx-xx xx:xx UTC] @Maintainer";
+	"(Git/DrewBokman) Add new parameter to :serverlogs to filter by log type (#2230)";
+	"(Git/ostrichman1) Make creator in unpublished games receive place owner admin (#2222)";
 	"";
 	"[v287 2026-12-03 01:50 UTC] @GalacticInspired";
 	"Add additional checks for 'AudioLib' in Server.Remote";
