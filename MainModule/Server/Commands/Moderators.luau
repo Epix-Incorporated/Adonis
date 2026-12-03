@@ -6612,21 +6612,33 @@ return function(Vargs, env)
 		ServerLog = {
 			Prefix = Settings.Prefix;
 			Commands = {"serverlog", "serverlogs", "serveroutput"};
-			Args = {"autoupdate? (default: false)"};
-			Description = "View server log";
+			Args = {"autoupdate? (default: false)", "type? (errors/warnings/output/info)"};
+			Description = "View server log; Can be filtered to one type of message, e.g. :serverlogs errors";
 			Category = "Logs";
 			AdminLevel = "Moderators";
 			NoFilter = true;
-			ListUpdater = function(plr: Player)
+			ListUpdater = function(plr: Player, logType: string?)
 				local MESSAGE_TYPE_COLORS = {
 					[Enum.MessageType.MessageWarning] = Color3.fromRGB(221, 187, 13),
 					[Enum.MessageType.MessageError] = Color3.fromRGB(255, 50, 14),
 					[Enum.MessageType.MessageInfo] = Color3.fromRGB(14, 78, 255)
 				}
+				local MESSAGE_TYPES = {
+					Output = Enum.MessageType.MessageOutput,
+					Info = Enum.MessageType.MessageInfo,
+					Warning = Enum.MessageType.MessageWarning,
+					Error = Enum.MessageType.MessageError,
+				}
+				--// anything that isn't one of the types above just shows everything
+				local onlyType = type(logType) == "string" and MESSAGE_TYPES[logType] or nil
+
 				local logHistory: {{message: string, messageType: Enum.MessageType, timestamp: number}} = service.LogService:GetLogHistory()
 				local tab = table.create(#logHistory)
 				for i = #logHistory, 1, -1 do
 					local log = logHistory[i]
+					if onlyType and log.messageType ~= onlyType then
+						continue
+					end
 					for i, v in service.ExtractLines(log.message) do
 						table.insert(tab, {
 							Text = v;
@@ -6639,11 +6651,29 @@ return function(Vargs, env)
 				return tab
 			end;
 			Function = function(plr: Player, args: {string})
+				local LOG_TYPES = {
+					error = "Error", errors = "Error",
+					warning = "Warning", warnings = "Warning", warn = "Warning", warns = "Warning",
+					output = "Output", print = "Output", prints = "Output",
+					info = "Info",
+				}
+
+				--// args can be in either order, e.g. :serverlogs errors or :serverlogs true warnings
+				local autoUpdate, logType = false, nil
+				for word in string.gmatch(string.lower(table.concat(args, " ")), "%S+") do
+					if word == "true" or word == "yes" then
+						autoUpdate = true
+					elseif LOG_TYPES[word] then
+						logType = LOG_TYPES[word]
+					end
+				end
+
 				Remote.MakeGui(plr, "List", {
-					Title = "Server Log";
-					Table = Logs.ListUpdaters.ServerLog(plr);
+					Title = if logType then `Server Log ({logType})` else "Server Log";
+					Table = Logs.ListUpdaters.ServerLog(plr, logType);
 					Update = "ServerLog";
-					AutoUpdate = if args[1] and (args[1]:lower() == "true" or args[1]:lower() == "yes") then 1 else nil;
+					UpdateArg = logType;
+					AutoUpdate = if autoUpdate then 1 else nil;
 					Stacking = true;
 					Sanitize = true;
 					TextSelectable = true;
