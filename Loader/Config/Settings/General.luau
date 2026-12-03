@@ -30,7 +30,7 @@ return {
 	Storage = game:GetService("ServerStorage");	-- Where things like tools are stored
 	RecursiveTools = false;	-- Whether tools that are included in sub-containers within Storage will be available via the :give command (useful if your tools are organized into multiple folders)
 
-	Theme = "Default";			-- UI theme
+	Theme = "Default";			-- UI theme; Can be the name of a custom theme in Config > Themes
 	MobileTheme = "Mobilius";	-- Theme to use on mobile devices; Some UI elements are disabled
 	HiddenThemes = {};			-- Hide themes from the theme selector tab inside the userpanel. Each theme name must be the specific name such as "Mobilius"
 

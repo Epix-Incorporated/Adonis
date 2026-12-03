@@ -146,7 +146,7 @@ settings.LocalDatastore = false				 -- If this is turned on, a mock DataStore wi
 settings.Storage = game:GetService("ServerStorage") -- Where things like tools are stored
 settings.RecursiveTools = false					 -- Whether tools that are included in sub-containers within settings.Storage will be available via the :give command (useful if your tools are organized into multiple folders)
 
-settings.Theme = "Default"				-- UI theme;
+settings.Theme = "Default"				-- UI theme; Can be the name of a custom theme in Config > Themes
 settings.MobileTheme = "Mobilius"		-- Theme to use on mobile devices; Some UI elements are disabled
 																																																																																				--[[
 	**HOW TO ADD ADMINISTRATORS:**
@@ -407,7 +407,7 @@ descs.LocalDatastore = [[ If this is turned on, a mock DataStore will forcibly b
 descs.Storage = [[ Where things like tools are stored ]]
 descs.RecursiveTools = [[ Whether tools that are included in sub-containers within settings.Storage will be available via the :give command (useful if your tools are organized into multiple folders) ]]
 
-descs.Theme = [[ UI theme; ]]
+descs.Theme = [[ UI theme; Can be the name of a custom theme in Config > Themes ]]
 descs.MobileTheme = [[ Theme to use on mobile devices; Mobile themes are optimized for smaller screens; Some GUIs are disabled ]]
 
 descs.Ranks = [[ All admin permission level ranks; ]];
