@@ -1,7 +1,13 @@
 return {
-	"Version: 286";
+	"Version: 287";
 	"*Drag edges to expand*";
 	"*Report bugs/issues on our repository*";
+	"";
+	"[v287 2026-12-03 01:50 UTC] @GalacticInspired";
+	"Add additional checks for 'AudioLib' in Server.Remote";
+	"Add airport-based ServerRegion to !serverinfo";
+	"(Git/jestemjaworr) Fix :orderedvote (#2219)";
+	"(Git/kaiserandaxl) Change GetGuiData Property/Class handling (#2225)";
 	"";
 	"[v286 2026-11-14 21:40 UTC] @Dimenpsyonal";
 	"Changes to :maketalk command";

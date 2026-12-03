@@ -535,9 +535,9 @@ return function(Vargs, GetEnv)
 				local AdminLevel = Admin.GetLevel(p)
 				if Commands.Music and Admin.CheckComLevel(AdminLevel, Commands.Music) then
 					local audioLib = Functions.AudioLib
+					local audioLibFolder = service.SoundService:FindFirstChild("ADONIS_AUDIOLIB")
 
 					if not Functions.AudioLib then
-						local audioLibFolder = service.SoundService:FindFirstChild("ADONIS_AUDIOLIB")
 						if not audioLibFolder then
 							audioLibFolder = service.New("Folder")
 							audioLibFolder.Name = "ADONIS_AUDIOLIB"
@@ -550,6 +550,20 @@ return function(Vargs, GetEnv)
 					if type(args[1]) == "table" then
 						args = service.UnWrap(args[1])
 					else
+						return
+					end
+
+					local sound = if args[1] == "newindex" and args[2] == "_sound" then args[3] else audioLib._sound
+					if typeof(sound) ~= "Instance" or not sound:IsA("Sound") or not audioLibFolder or not sound:IsDescendantOf(service.UnWrap(audioLibFolder)) then
+						return
+					end
+
+					if
+						(args[1] == "newindex" and args[2] == "Parent")
+						or (args[1] == "call" and args[2] == "__newindex" and args[3] == "Parent")
+						or (type(args[3]) == "table" and args[3].Parent ~= nil)
+						or (args[1] == "call" and args[2] == "LoadDefault")
+					then
 						return
 					end
 

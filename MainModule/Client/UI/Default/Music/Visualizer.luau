@@ -170,6 +170,7 @@ function module.new(Frame, BarCount)
 		Visualizer.Sound = nil
 
 		for i,Bar in ipairs(Visualizer.Bars) do
+			if not Bar.Parent then continue end
 			Bar:TweenSize(
 				UDim2.new(BAR_SIZE,0,0.02,0),
 				Enum.EasingDirection.Out, Enum.EasingStyle.Linear, UPDATE_WAIT, true
