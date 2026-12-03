@@ -23,15 +23,35 @@ local flying = true
 
 local dir = {}
 
+--// {direction, offset, along camera}
+local MOVES = {
+	{"Up", Vector3.yAxis},
+	{"Down", -Vector3.yAxis},
+	{"Forward", -Vector3.zAxis, true},
+	{"Backward", Vector3.zAxis, true},
+	{"Left", -Vector3.xAxis},
+	{"Right", Vector3.xAxis},
+}
+
+local KEY_DIRECTIONS = {
+	[Enum.KeyCode.W] = "Forward",
+	[Enum.KeyCode.A] = "Left",
+	[Enum.KeyCode.S] = "Backward",
+	[Enum.KeyCode.D] = "Right",
+	[Enum.KeyCode.Q] = "Down",
+	[Enum.KeyCode.DPadDown] = "Down",
+	[Enum.KeyCode.ButtonB] = "Down",
+	[Enum.KeyCode.Space] = "Up",
+	[Enum.KeyCode.DPadUp] = "Up",
+}
+
 local antiLoop, conn
 local Check, Start, Stop, Toggle, HandleInput, DPadifyInput
 
 local connections: {RBXScriptConnection} = {}
 
 function Check()
-	if script.Parent == part then
-		return true
-	end
+	return script.Parent == part
 end
 
 function Start()
@@ -70,54 +90,26 @@ function Start()
 		end
 
 		local new = bGyro.CFrame.Rotation + bPos.Position
-		if not dir.Forward and not dir.Backward and not dir.Up and not dir.Down and not dir.Left and not dir.Right then
-			curSpeed = 1
-		else
-			if dir.Up then
-				new *= CFrame.new(0, curSpeed, 0)
+		local moving = false
+		for _, move in MOVES do
+			local name, offset, alongCamera = move[1], move[2], move[3]
+			if dir[name] then
+				moving = true
+				if alongCamera then
+					new += camera.CFrame:VectorToWorldSpace(offset) * curSpeed
+				else
+					new *= CFrame.new(offset * curSpeed)
+				end
 				curSpeed += speedInc
-			end
-
-			if dir.Down then
-				new *= CFrame.new(0, -curSpeed, 0)
-				curSpeed += speedInc
-			end
-
-			if dir.Forward then
-				new += camera.CFrame.LookVector * curSpeed
-				curSpeed += speedInc
-			end
-
-			if dir.Backward then
-				new -= camera.CFrame.LookVector * curSpeed
-				curSpeed += speedInc
-			end
-
-			if dir.Left then
-				new *= CFrame.new(-curSpeed, 0, 0)
-				curSpeed += speedInc
-			end
-
-			if dir.Right then
-				new *= CFrame.new(curSpeed, 0, 0)
-				curSpeed += speedInc
-			end
-
-			if curSpeed > topSpeed then
-				curSpeed = topSpeed
 			end
 		end
+		curSpeed = if moving then math.min(curSpeed, topSpeed) else 1
 
 		human.PlatformStand = true
 		bPos.Position = new.Position
 
-		if dir.Forward then
-			bGyro.CFrame = camera.CFrame*CFrame.Angles(-math.rad(curSpeed*7.5), 0, 0)
-		elseif dir.Backward then
-			bGyro.CFrame = camera.CFrame*CFrame.Angles(math.rad(curSpeed*7.5), 0, 0)
-		else
-			bGyro.CFrame = camera.CFrame
-		end
+		local lean = if dir.Forward then -1 elseif dir.Backward then 1 else 0
+		bGyro.CFrame = camera.CFrame * CFrame.Angles(lean * math.rad(curSpeed * 7.5), 0, 0)
 
 		RunService.PreRender:Wait()
 	end
@@ -149,71 +141,47 @@ end
 
 local debounce = false
 function Toggle()
-	if not debounce then
-		debounce = true
-		if not flying then
-			flying = true
-			task.defer(Start)
-		else
-			flying = false
-			Stop()
-		end
-		task.wait(0.5)
-		debounce = false
+	if debounce then
+		return
 	end
-end
-
-function HandleInput(input, isGame, bool)
-	if input.UserInputType and (input.UserInputType == Enum.UserInputType.Keyboard or input.UserInputType == Enum.UserInputType.Gamepad1) then
-		if input.KeyCode == Enum.KeyCode.ButtonA then
-			dir.Up = bool
-		end
-		if not isGame then
-			if input.KeyCode == Enum.KeyCode.W then
-				dir.Forward = bool
-			elseif input.KeyCode == Enum.KeyCode.A then
-				dir.Left = bool
-			elseif input.KeyCode == Enum.KeyCode.S then
-				dir.Backward = bool
-			elseif input.KeyCode == Enum.KeyCode.D then
-				dir.Right = bool
-			elseif input.KeyCode == Enum.KeyCode.Q or input.KeyCode == Enum.KeyCode.DPadDown or input.KeyCode == Enum.KeyCode.ButtonB then
-				dir.Down = bool
-			elseif input.KeyCode == Enum.KeyCode.Space or input.KeyCode == Enum.KeyCode.DPadUp then
-				dir.Up = bool
-			elseif bool and input.KeyCode == Enum.KeyCode[flyKey.Value] or input.KeyCode == Enum.KeyCode.ButtonL3 then
-				Toggle()
-			end
-		end
+	debounce = true
+	flying = not flying
+	if flying then
+		task.defer(Start)
 	else
-		if input == "Forward" then
-			dir.Forward = bool
-		elseif input == "Backward" then
-			dir.Backward = bool
-		elseif input == "Left" then
-			dir.Left = bool
-		elseif input == "Right" then
-			dir.Right = bool
-		end
+		Stop()
+	end
+	task.wait(0.5)
+	debounce = false
+end
+
+function HandleInput(input: InputObject, isGame: boolean, bool: boolean)
+	if input.UserInputType ~= Enum.UserInputType.Keyboard and input.UserInputType ~= Enum.UserInputType.Gamepad1 then
+		return
+	end
+
+	local key = input.KeyCode
+	if key == Enum.KeyCode.ButtonA then
+		dir.Up = bool
+	end
+	if isGame then
+		return
+	end
+
+	local direction = KEY_DIRECTIONS[key]
+	if direction then
+		dir[direction] = bool
+	elseif bool and (key == Enum.KeyCode.ButtonL3 or key.Name == flyKey.Value) then
+		Toggle()
 	end
 end
 
-function DPadifyInput(direction, isGame)
-	-- DPadify input for mobile and controller thumbsticks
-	if direction.Magnitude == 0 then
-		HandleInput("Forward", false, false)
-		HandleInput("Backward", false, false)
-		HandleInput("Left", false, false)
-		HandleInput("Right", false, false)
-	end
-
-	local xDir, yDir, zDir = math.round(direction.X), math.round(direction.Y), math.round(direction.Z)
-	if xDir == 1 then HandleInput("Right", isGame, true) end
-	if xDir == -1 then HandleInput("Left", isGame, true) end
-	if xDir == 0 then HandleInput("Right", isGame, false); HandleInput("Left", isGame, false) end
-	if yDir == 1 then HandleInput("Forward", isGame, true) end
-	if yDir == -1 then HandleInput("Backward", isGame, true) end
-	if yDir == 0 then HandleInput("Forward", isGame, false); HandleInput("Backward", isGame, false) end
+function DPadifyInput(direction: Vector3)
+	local x, y = math.round(direction.X), math.round(direction.Y)
+	dir.Right = x == 1
+	dir.Left = x == -1
+	dir.Forward = y == 1
+	dir.Backward = y == -1
 end
 
 task.spawn(function()
@@ -258,8 +226,7 @@ end))
 
 table.insert(connections, UserInputService.InputChanged:Connect(function(input, isGame)
 	if input.KeyCode == Enum.KeyCode.Thumbstick1 then
-		if input.Position.Magnitude < .2 then DPadifyInput(Vector3.zero) return end
-		DPadifyInput(input.Position, isGame)
+		DPadifyInput(if input.Position.Magnitude < .2 then Vector3.zero else input.Position)
 	end
 end))
 
@@ -301,25 +268,20 @@ if UserInputService.TouchEnabled then
 		return CFrame.lookAt(Vector3.zero, flatLook):VectorToObjectSpace(human.MoveDirection)
 	end
 
-	local function updateMove(isGame)
+	local function updateMove()
 		local moveDir = getMoveVector()
-		if moveDir.Magnitude < .2 then DPadifyInput(Vector3.zero) return end
-
-		local newDirOrder = Vector3.new(moveDir.X, -moveDir.Z, 0)
-		DPadifyInput(newDirOrder, isGame)
+		DPadifyInput(if moveDir.Magnitude < .2 then Vector3.zero else Vector3.new(moveDir.X, -moveDir.Z, 0))
 	end
 
-	table.insert(connections, UserInputService.TouchMoved:Connect(function(input, isGame)
-		updateMove(isGame)
-	end))
+	table.insert(connections, UserInputService.TouchMoved:Connect(updateMove))
 
 	table.insert(connections, human:GetPropertyChangedSignal("MoveDirection"):Connect(function()
 		if not ControlModule then
-			updateMove(false)
+			updateMove()
 		end
 	end))
 
-	table.insert(connections, UserInputService.TouchEnded:Connect(function(input, isGame)
+	table.insert(connections, UserInputService.TouchEnded:Connect(function()
 		DPadifyInput(Vector3.zero)
 	end))
 
