@@ -14,7 +14,7 @@ return {
 	Storage = [[ Where things like tools are stored ]];
 	RecursiveTools = [[ Whether tools that are included in sub-containers within settings.Storage will be available via the :give command (useful if your tools are organized into multiple folders) ]];
 
-	Theme = [[ UI theme; ]];
+	Theme = [[ UI theme; Can be the name of a custom theme in Config > Themes ]];
 	MobileTheme = [[ Theme to use on mobile devices; Mobile themes are optimized for smaller screens; Some GUIs are disabled ]];
 
 	Ranks = [[ All admin permission level ranks; ]];
