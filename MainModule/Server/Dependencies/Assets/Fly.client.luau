@@ -266,20 +266,7 @@ end))
 task.defer(Start)
 
 if UserInputService.TouchEnabled then
-	local MoveVector = require(player:WaitForChild("PlayerScripts"):WaitForChild("PlayerModule"):WaitForChild("ControlModule"))
-
-	table.insert(connections, UserInputService.TouchMoved:Connect(function(input, isGame)
-		local dir = MoveVector:GetMoveVector()
-		if dir.Magnitude < .2 then DPadifyInput(Vector3.zero) return end
-
-		local newDirOrder = Vector3.new(dir.X, -dir.Z, 0)
-		DPadifyInput(newDirOrder, isGame)
-	end))
-
-	table.insert(connections, UserInputService.TouchEnded:Connect(function(input, isGame)
-		DPadifyInput(Vector3.zero)
-	end))
-
+	--// bind the toggle first so mobile players can always stop flying, even if the rest below fails
 	if not UserInputService.KeyboardEnabled then
 		ContextService:BindAction("Toggle Flight", Toggle, true)
 		ContextService:SetTitle("Toggle Flight", "Toggle Flight")
@@ -288,4 +275,58 @@ if UserInputService.TouchEnabled then
 			ContextService:UnbindAction("Toggle Flight")
 		end))
 	end
+
+	--// games with custom controls might not have the default PlayerModule, so don't wait on it forever
+	local ControlModule
+	local playerScripts = player:WaitForChild("PlayerScripts", 5)
+	local playerModule = playerScripts and playerScripts:WaitForChild("PlayerModule", 5)
+	local controlModuleScript = playerModule and playerModule:WaitForChild("ControlModule", 5)
+
+	--// flight may have been removed while we were waiting
+	if not Check() then
+		return
+	end
+
+	if controlModuleScript and controlModuleScript:IsA("ModuleScript") then
+		local ok, module = pcall(require, controlModuleScript)
+		if ok and type(module) == "table" and type(module.GetMoveVector) == "function" then
+			ControlModule = module
+		end
+	end
+
+	local function getMoveVector()
+		if ControlModule then
+			return ControlModule:GetMoveVector()
+		end
+
+		--// no ControlModule, use the humanoid's MoveDirection relative to where the camera is facing instead
+		local look = workspace.CurrentCamera.CFrame.LookVector
+		local flatLook = Vector3.new(look.X, 0, look.Z)
+		if flatLook.Magnitude < 1e-3 then
+			return Vector3.zero
+		end
+		return CFrame.lookAt(Vector3.zero, flatLook):VectorToObjectSpace(human.MoveDirection)
+	end
+
+	local function updateMove(isGame)
+		local moveDir = getMoveVector()
+		if moveDir.Magnitude < .2 then DPadifyInput(Vector3.zero) return end
+
+		local newDirOrder = Vector3.new(moveDir.X, -moveDir.Z, 0)
+		DPadifyInput(newDirOrder, isGame)
+	end
+
+	table.insert(connections, UserInputService.TouchMoved:Connect(function(input, isGame)
+		updateMove(isGame)
+	end))
+
+	if not ControlModule then
+		table.insert(connections, human:GetPropertyChangedSignal("MoveDirection"):Connect(function()
+			updateMove(false)
+		end))
+	end
+
+	table.insert(connections, UserInputService.TouchEnded:Connect(function(input, isGame)
+		DPadifyInput(Vector3.zero)
+	end))
 end
