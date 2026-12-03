@@ -276,31 +276,24 @@ if UserInputService.TouchEnabled then
 		end))
 	end
 
-	--// games with custom controls might not have the default PlayerModule, so don't wait on it forever
+	--// set once the default ControlModule is found; until then (or if it never is) MoveDirection is used
 	local ControlModule
-	local playerScripts = player:WaitForChild("PlayerScripts", 5)
-	local playerModule = playerScripts and playerScripts:WaitForChild("PlayerModule", 5)
-	local controlModuleScript = playerModule and playerModule:WaitForChild("ControlModule", 5)
-
-	--// flight may have been removed while we were waiting
-	if not Check() then
-		return
-	end
-
-	if controlModuleScript and controlModuleScript:IsA("ModuleScript") then
-		local ok, module = pcall(require, controlModuleScript)
-		if ok and type(module) == "table" and type(module.GetMoveVector) == "function" then
-			ControlModule = module
-		end
-	end
 
 	local function getMoveVector()
 		if ControlModule then
-			return ControlModule:GetMoveVector()
+			local ok, moveVector = pcall(ControlModule.GetMoveVector, ControlModule)
+			if ok and typeof(moveVector) == "Vector3" then
+				return moveVector
+			end
+			ControlModule = nil --// broken, stop using it
 		end
 
-		--// no ControlModule, use the humanoid's MoveDirection relative to where the camera is facing instead
-		local look = workspace.CurrentCamera.CFrame.LookVector
+		--// MoveDirection relative to where the camera is facing
+		local camera = workspace.CurrentCamera
+		if not camera then
+			return Vector3.zero
+		end
+		local look = camera.CFrame.LookVector
 		local flatLook = Vector3.new(look.X, 0, look.Z)
 		if flatLook.Magnitude < 1e-3 then
 			return Vector3.zero
@@ -320,13 +313,37 @@ if UserInputService.TouchEnabled then
 		updateMove(isGame)
 	end))
 
-	if not ControlModule then
-		table.insert(connections, human:GetPropertyChangedSignal("MoveDirection"):Connect(function()
+	table.insert(connections, human:GetPropertyChangedSignal("MoveDirection"):Connect(function()
+		if not ControlModule then
 			updateMove(false)
-		end))
-	end
+		end
+	end))
 
 	table.insert(connections, UserInputService.TouchEnded:Connect(function(input, isGame)
 		DPadifyInput(Vector3.zero)
 	end))
+
+	--// games with custom controls might not have the default PlayerModule, so look for it in the background
+	--// with one 5 second limit for the whole path; a require that hangs only stalls this thread
+	task.spawn(function()
+		local deadline = os.clock() + 5
+		local current: Instance? = player
+		for _, name in {"PlayerScripts", "PlayerModule", "ControlModule"} do
+			local timeLeft = deadline - os.clock()
+			current = if timeLeft > 0 then current:WaitForChild(name, timeLeft) else current:FindFirstChild(name)
+			if not current then
+				return
+			end
+		end
+
+		if not current:IsA("ModuleScript") then
+			return
+		end
+
+		local ok, module = pcall(require, current)
+		--// flight may have been removed while we were waiting
+		if ok and type(module) == "table" and type(module.GetMoveVector) == "function" and Check() then
+			ControlModule = module
+		end
+	end)
 end
