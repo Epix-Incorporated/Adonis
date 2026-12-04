@@ -2,6 +2,7 @@
 --// Edited by GitHub@LolloDev5123 and Irreflexive
 --// GitHub@Expertcoderz was here to make things look better
 --// GitHub@annoynumus was here to patch the return teleport
+--// GitHub@s3ntricall was here to fix up some deprecated functions
 
 return function(Vargs, GetEnv)
 	local server = Vargs.Server
@@ -21,6 +22,23 @@ return function(Vargs, GetEnv)
 	local MAX_RETRIES = 4
 	local RETRY_WAIT = 1.5
 
+	local function makeTeleportOptions(parameter: string, accessCode: string?): TeleportOptions
+		local options = Instance.new("TeleportOptions")
+		if accessCode then
+			options.ReservedServerAccessCode = accessCode
+		end
+		options:SetTeleportData({[parameter] = true})
+		return options
+	end
+
+	local function teleportAsync(players: {Player}, options: TeleportOptions)
+		local success, result = pcall(TeleportService.TeleportAsync, TeleportService, game.PlaceId, players, options)
+		if not success then
+			Logs:AddLog("Errors", `TeleportAsync failed for {#players} player(s): {result}`)
+		end
+		return success, result
+	end
+
 	TeleportService.TeleportInitFailed:Connect(function(player, result, message, placeId, options)
 		if teleportedPlayers[player] and placeId == game.PlaceId and not table.find({Enum.TeleportResult.Success, Enum.TeleportResult.IsTeleporting}, result) then
 			if teleportedPlayers[player] < MAX_RETRIES then
@@ -28,7 +46,7 @@ return function(Vargs, GetEnv)
 				teleportedPlayers[player] += 1
 				Logs:AddLog("Script", `Failed to teleport {player.Name} {isReservedServer and "back to the main game" or "to a temporary softshutdown server"} due to {result.Name}. Retrying... Details: {message}`)
 				Functions.Notification("Teleport failed", `SoftShutdown failed to teleport {isReservedServer and "back to the main game" or "to a temporary softshutdown server"}. Retrying...`, {player}, 10, "MatIcon://Warning")
-				TeleportService:Teleport(game.PlaceId, player, {[PARAMETER_2_NAME] = true})
+				teleportAsync({player}, options or makeTeleportOptions(PARAMETER_2_NAME))
 			else
 				Logs:AddLog("Script", `Failed to teleport {player.Name} {isReservedServer and "back to the main game" or "to a temporary softshutdown server"} due to {result.Name}. Details: {message}`)
 				Logs:AddLog("Errors", `Failed to teleport {player.Name} {isReservedServer and "back to the main game" or "to a temporary softshutdown server"} to {result.Name}. Details: {message}`)
@@ -42,10 +60,11 @@ return function(Vargs, GetEnv)
 			local waitTime = 5
 			local playersToTeleport = {}
 
-			local jobid
-			local startTask, TeleportTask = service.Threads.NewTask("Teleport Players", function()
-				jobid = TeleportService:TeleportPartyAsync(game.PlaceId, playersToTeleport, {[PARAMETER_2_NAME] = true})
-				Logs:AddLog("Script", `Teleported {#playersToTeleport} players back to the main game`)
+			local startTask = service.Threads.NewTask("Teleport Players", function()
+				local success = teleportAsync(playersToTeleport, makeTeleportOptions(PARAMETER_2_NAME))
+				if success then
+					Logs:AddLog("Script", `Teleported {#playersToTeleport} players back to the main game`)
+				end
 			end)
 
 			local function sendMessage(player)
@@ -55,11 +74,14 @@ return function(Vargs, GetEnv)
 				end)
 			end
 
-			local function teleport(player)
+			local function isSoftShutdownJoin(player: Player): boolean
 				local joindata = player:GetJoinData()
 				local data = type(joindata) == "table" and joindata.TeleportData
+				return type(data) == "table" and data[PARAMETER_NAME] == true
+			end
 
-				if type(data) == "table" and data[PARAMETER_NAME] then
+			local function teleport(player)
+				if isSoftShutdownJoin(player) then
 					sendMessage(player)
 					task.wait(waitTime + 5)
 					waitTime /= 2
@@ -70,32 +92,23 @@ return function(Vargs, GetEnv)
 				end
 			end
 
-			if #service.Players:GetPlayers() == 0 then
-				service.Players.PlayerAdded:Wait()
+			if #Players:GetPlayers() == 0 then
+				Players.PlayerAdded:Wait()
 			end
 
-			service.Players.PlayerAdded:Connect(function(player)
-				local joindata = player:GetJoinData()
-				local data = type(joindata) == "table" and joindata.TeleportData
-
-				if type(data) == "table" and data[PARAMETER_NAME] then
-					if TeleportTask.Running or TeleportTask.R_Status == "Idle" then
-						TeleportTask.Finished:wait()
-					end
-
-					if not jobid then
-						repeat task.wait(1) until jobid ~= nil
-					end
-
-					if not player or not player.Parent then
+			Players.PlayerAdded:Connect(function(player)
+				if isSoftShutdownJoin(player) then
+					if not player.Parent then
 						return
 					end
 
-					TeleportService:TeleportToPlaceInstance(game.PlaceId, jobid, player, "", {[PARAMETER_2_NAME] = true})
+					Logs:AddLog("Script", `Teleporting {player.Name} back to the main game`)
+					teleportedPlayers[player] = 1
+					teleportAsync({player}, makeTeleportOptions(PARAMETER_2_NAME))
 				end
 			end)
 
-			for _, player in service.Players:GetPlayers() do
+			for _, player in Players:GetPlayers() do
 				teleport(player)
 			end
 
@@ -107,6 +120,31 @@ return function(Vargs, GetEnv)
 		end)
 	end
 
+	local function sendToSoftShutdownServer(accessCode: string)
+		local currentPlayers = Players:GetPlayers()
+
+		for _, v in currentPlayers do
+			teleportedPlayers[v] = 1
+		end
+
+		Logs:AddLog("Script", `Teleporting {#currentPlayers} players to a temporary softshutdown server`)
+		teleportAsync(currentPlayers, makeTeleportOptions(PARAMETER_NAME, accessCode))
+
+		Players.PlayerAdded:Connect(function(player)
+			Logs:AddLog("Script", `Teleporting {player.Name} to a temporary softshutdown server`)
+			teleportedPlayers[player] = 1
+			teleportAsync({player}, makeTeleportOptions(PARAMETER_NAME, accessCode))
+		end)
+
+		task.delay(60, function()
+			Variables.ServerLock = true
+		end)
+
+		while #Players:GetPlayers() > 0 do
+			Players.PlayerRemoving:Wait()
+		end
+	end
+
 	Remote.Terminal.Commands.SoftShutdown = {
 		Usage = "restart";
 		Command = "restart";
@@ -116,29 +154,12 @@ return function(Vargs, GetEnv)
 			if service.RunService:IsStudio() and not server.Core.DebugMode then return end
 			if #Players:GetPlayers() == 0 then return end
 
-			local newserver = TeleportService:ReserveServer(game.PlaceId)
+			local accessCode = TeleportService:ReserveServer(game.PlaceId)
 			Functions.Message("Adonis", Settings.SystemTitle, "The server is restarting, please wait...", "MatIcon://Hourglass empty", service.GetPlayers(), false, 1000)
-		
+
 			task.wait(2)
 
-			for _, v in Players:GetPlayers() do
-				teleportedPlayers[v] = 1
-			end
-
-			Logs:AddLog("Script", `Teleporting {#Players:GetPlayers()} players to a temporary softshutdown server`)
-			TeleportService:TeleportToPrivateServer(game.PlaceId, newserver, Players:GetPlayers(), "", {[PARAMETER_NAME] = true})
-			Players.PlayerAdded:Connect(function(player)
-				Logs:AddLog("Script", `Teleporting {player.Name} to a temporary softshutdown server`)
-				teleportedPlayers[player] = 1
-				TeleportService:TeleportToPrivateServer(game.PlaceId, newserver, { player }, "", {[PARAMETER_NAME] = true})
-			end)
-			task.delay(60, function()
-				Variables.ServerLock = true
-			end)
-
-			while #Players:GetPlayers() > 0 do
-				Players.PlayerRemoving:Wait()
-			end
+			sendToSoftShutdownServer(accessCode)
 		end
 	}
 	Commands.SoftShutdown = {
@@ -153,26 +174,17 @@ return function(Vargs, GetEnv)
 		Function = function(plr: Player, args: {string})
 			if #Players:GetPlayers() == 0 then return end
 
-			local newserver = TeleportService:ReserveServer(game.PlaceId)
+			local accessCode = TeleportService:ReserveServer(game.PlaceId)
 			Functions.Message("Adonis", Settings.SystemTitle, "The server is restarting, please wait...", "MatIcon://Hourglass empty", service.GetPlayers(), false, 1000)
 
 			if Core.DataStore then
 				Core.UpdateData("ShutdownLogs", function(logs)
-					if plr then
-						table.insert(logs, 1, {
-							User = plr.Name,
-							Restart = true,
-							Time = os.time(),
-							Reason = args[1] or "N/A"
-						})
-					else
-						table.insert(logs, 1, {
-							User = "[Server]",
-							Restart = true,
-							Time = os.time(),
-							Reason = args[1] or "N/A"
-						})
-					end
+					table.insert(logs, 1, {
+						User = if plr then plr.Name else "[Server]",
+						Restart = true,
+						Time = os.time(),
+						Reason = args[1] or "N/A"
+					})
 
 					if #logs > Logs.OldCommandLogsLimit then
 						table.remove(logs, #logs)
@@ -184,23 +196,7 @@ return function(Vargs, GetEnv)
 
 			task.wait(1)
 
-			for _, v in Players:GetPlayers() do
-				teleportedPlayers[v] = 1
-			end
-
-			Logs:AddLog("Script", `Teleporting {#Players:GetPlayers()} players to a temporary softshutdown server`)
-			TeleportService:TeleportToPrivateServer(game.PlaceId, newserver, Players:GetPlayers(), "", {[PARAMETER_NAME] = true})
-			Players.PlayerAdded:Connect(function(player)
-				Logs:AddLog("Script", `Teleporting {player.Name} to a temporary softshutdown server`)
-				teleportedPlayers[player] = 1
-				TeleportService:TeleportToPrivateServer(game.PlaceId, newserver, { player }, "", {[PARAMETER_NAME] = true})
-			end)
-			task.delay(60, function()
-				Variables.ServerLock = true
-			end)
-			while #Players:GetPlayers() > 0 do
-				Players.PlayerRemoving:Wait()
-			end
+			sendToSoftShutdownServer(accessCode)
 		end
 	}
 	Commands.GlobalSoftShutdown = {
@@ -220,8 +216,9 @@ return function(Vargs, GetEnv)
 				if string.sub(time, -1, -1) == "s" then
 					time = tonumber(string.sub(time, 1, -2))
 				elseif string.sub(time, -1, -1) == "m" then
-					time = tonumber(string.sub(time, 1, -2)) * 60
-				elseif time == ("#"):rep(string.len(time)) then -- This arg can sometimes be filtered.
+					local minutes = tonumber(string.sub(time, 1, -2))
+					time = minutes and minutes * 60
+				elseif time == string.rep("#", #time) then -- This arg can sometimes be filtered.
 					error("Specified time was filtered by roblox. Try again.");
 				elseif time ~= "instant" then
 					time = nil -- This will force the error below if they do not use correct usage.
