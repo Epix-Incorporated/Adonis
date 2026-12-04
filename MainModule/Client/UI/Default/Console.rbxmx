@@ -563,16 +563,31 @@ return function(data, env)
 	local autoList = frame.PlayerList
 	local entry = gui.Entry
 
-	local Settings = Remote.Get("Setting", {"SplitKey", "ConsoleKeyCode", "BatchKey"})
+	local Settings = Remote.Get("Setting", {"SplitKey", "ConsoleKeyCode", "BatchKey", "Prefix"}) or {}
 	local splitKey = if type(Settings.SplitKey) == "string" and Settings.SplitKey ~= "" then Settings.SplitKey else " "
 	local consoleKey = Settings.ConsoleKeyCode
 	local batchKey = Settings.BatchKey
+	local prefixes = if type(Settings.Prefix) == "table" then Settings.Prefix else {Settings.Prefix}
+
+	--// command list only uses the first prefix, so ;kill is matched as :kill
+	local function toMainPrefix(str)
+		for i = 2, #prefixes do
+			local alt = prefixes[i]
+			if type(alt) == "string" and alt ~= "" and string.sub(str, 1, #alt) == alt then
+				return prefixes[1] .. string.sub(str, #alt + 1)
+			end
+		end
+		return str
+	end
 
 	local MAX_COMMANDS = 50
 
 	--// {formatted command, name, lowercase name, lowercase formatted command}, sorted
 	local commands = {}
 	local function setCommands(formatted)
+		if type(formatted) ~= "table" then
+			return
+		end
 		table.clear(commands)
 		for _, v in formatted do
 			local head = string.split(v, splitKey)[1]
@@ -582,7 +597,7 @@ return function(data, env)
 			return x[1] < y[1]
 		end)
 	end
-	setCommands(Remote.Get("FormattedCommands") or {})
+	setCommands(Remote.Get("FormattedCommands"))
 
 	local opened = false
 	local scrollOpen = false
@@ -734,10 +749,7 @@ return function(data, env)
 
 		--// commands can change with rank or prefix, so refresh them each time
 		task.spawn(function()
-			local formatted = Remote.Get("FormattedCommands")
-			if formatted then
-				setCommands(formatted)
-			end
+			setCommands(Remote.Get("FormattedCommands"))
 		end)
 	end
 
@@ -809,16 +821,17 @@ return function(data, env)
 	end
 
 	local function pick(choice)
+		text:CaptureFocus()
 		text.Text = choice[1]
 		text.CursorPosition = choice[2]
-		text:CaptureFocus()
 	end
 
 	--// what comes after the cursor, minus the rest of the word being completed
-	local function getTail(str, cursor)
+	--// the last arg can have spaces in it, so it runs up to the next comma or batch instead
+	local function getTail(str, cursor, lastArg)
 		local tail = string.sub(str, cursor)
 		local stop
-		for _, key in {splitKey, ",", batchKey} do
+		for _, key in {if lastArg then "" else splitKey, ",", batchKey} do
 			local found = type(key) == "string" and key ~= "" and string.find(tail, key, 1, true)
 			if found and (not stop or found < stop) then
 				stop = found
@@ -885,8 +898,8 @@ return function(data, env)
 
 		local before, segment = splitBatch(prefixText)
 		local parts = splitArgs(segment)
-		local typedCmd = string.lower(parts[1][1])
-		local lowerSegment = string.lower(segment)
+		local typedCmd = string.lower(toMainPrefix(parts[1][1]))
+		local lowerSegment = string.lower(toMainPrefix(segment))
 		--// args already typed after the command, kept when picking a different command
 		local typedArgs = string.sub(segment, parts[1][2] + #parts[1][1])
 		local selectedCmd, selectedHead
@@ -935,11 +948,12 @@ return function(data, env)
 				local provided = string.sub(segment, parts[argIndex + 1][2])
 				local textBefore = string.sub(prefixText, 1, #prefixText - #provided)
 				local isLast = argIndex == #args
-				local after = if isLast then "" else splitKey
+				local argTail = getTail(current, cursor, isLast)
+				local after = if isLast or string.sub(argTail, 1, 1) == "," then "" else splitKey
 
 				for _, v in UI.Autocomplete(provided, args[argIndex]) do
 					if isLast or not string.find(v, splitKey, 1, true) then
-						addEntry(autoList, argChoices, v, makeChoice(textBefore .. v .. after, tail), true)
+						addEntry(autoList, argChoices, v, makeChoice(textBefore .. v .. after, argTail), true)
 					end
 				end
 			end
@@ -1004,15 +1018,24 @@ return function(data, env)
 		end)
 	end
 
+	local lastText = ""
 	text:GetPropertyChangedSignal("Text"):Connect(function()
+		local current = text.Text
+		local previous = lastText
+		lastText = current
 		if not opened then
 			return
 		end
 
-		local current = text.Text
 		local tabPos = string.find(current, "\t", 1, true)
 		if not tabPos then
 			queueRefresh()
+			return
+		end
+
+		--// pasted tabs are just removed, only a single typed one picks
+		if #current ~= #previous + 1 or string.find(current, "\t", tabPos + 1, true) then
+			text.Text = string.gsub(current, "\t", "")
 			return
 		end
 
@@ -1032,12 +1055,20 @@ return function(data, env)
 	local heldKey
 
 	local function moveSelection(step)
+		local cursor = text.CursorPosition
+		local current = text.Text
+
+		--// cursor moved without typing, so show suggestions for where it is now first
+		if current ~= "" and cursor >= 1 and string.sub(current, 1, cursor - 1) ~= lastPrefix then
+			updateSuggestions(current, cursor)
+			step = 0
+		end
+
 		local _, choices = getActiveList()
 		if #choices == 0 then
 			return
 		end
 
-		local cursor = text.CursorPosition
 		selected = (selected + step) % #choices
 		highlight()
 
