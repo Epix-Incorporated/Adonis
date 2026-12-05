@@ -1005,6 +1005,9 @@ return function(data, env)
 			if argIndex > 0 then
 				local provided = string.sub(segment, parts[argIndex + 1][2])
 				local textBefore = string.sub(prefixText, 1, #prefixText - #provided)
+				while string.sub(textBefore, -#splitKey * 2) == splitKey .. splitKey do
+					textBefore = string.sub(textBefore, 1, -#splitKey - 1)
+				end
 				local isLast = argIndex == #args
 				local argTail = getTail(current, cursor, isLast)
 				local after = if isLast or string.sub(argTail, 1, 1) == "," then "" else splitKey
