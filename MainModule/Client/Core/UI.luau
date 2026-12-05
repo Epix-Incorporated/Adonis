@@ -67,7 +67,6 @@ return function(Vargs, GetEnv)
 	end
 
 	--// Autocomplete
-	local MAX_SUGGESTIONS = 50
 	local PLAYER_SELECTORS = {"me", "all", "others", "random", "admins", "nonadmins", "friends"}
 	local STATE_WORDS = {on = true, off = true, ["true"] = true, ["false"] = true, yes = true, no = true}
 
@@ -224,9 +223,6 @@ return function(Vargs, GetEnv)
 
 		table.move(starts, 1, #starts, #exact + 1, exact)
 		table.move(contains, 1, #contains, #exact + 1, exact)
-		if #exact > MAX_SUGGESTIONS then
-			return table.move(exact, 1, MAX_SUGGESTIONS, 1, table.create(MAX_SUGGESTIONS))
-		end
 		return exact
 	end
 

@@ -580,8 +580,6 @@ return function(data, env)
 		return str
 	end
 
-	local MAX_COMMANDS = 50
-
 	--// {formatted command, name, lowercase name, lowercase formatted command}, sorted
 	local commands = {}
 	local function setCommands(formatted)
@@ -623,14 +621,80 @@ return function(data, env)
 	local typingArgs = false
 	local lastPrefix
 
-	--// entry buttons are made once per slot and reused, extras are just hidden
-	local entryPools = {[scroll] = {}, [autoList] = {}}
-	local function hideEntries(list, keep)
-		for i, b in entryPools[list] do
-			if i > (keep or 0) and b.Visible then
+	local function getActiveList()
+		if typingArgs or #argChoices > 0 then
+			return autoList, argChoices
+		end
+		return scroll, cmdChoices
+	end
+
+	--// only rows in view get a button, they're moved and relabelled as the list scrolls
+	local ROW_HEIGHT = 20
+	local listData = {
+		[scroll] = {choices = cmdChoices, displays = {}, pool = {}, rows = {}},
+		[autoList] = {choices = argChoices, displays = {}, pool = {}, rows = {}, alignRight = true},
+	}
+	local pick
+
+	local function renderList(list)
+		local data = listData[list]
+		local count = #data.choices
+		local first = math.max(math.floor(list.CanvasPosition.Y / ROW_HEIGHT), 0)
+		local rows = math.ceil(list.AbsoluteSize.Y / ROW_HEIGHT) + 1
+		local active = getActiveList() == list
+
+		for slot = 1, math.max(rows, #data.pool) do
+			local index = first + slot - 1
+			local b = data.pool[slot]
+			if slot <= rows and index < count then
+				if not b then
+					b = entry:Clone()
+					b.BackgroundColor3 = Color3.new(1, 1, 1)
+					if data.alignRight then
+						b.TextXAlignment = Enum.TextXAlignment.Right
+					end
+					b.MouseButton1Down:Connect(function()
+						local row = data.rows[slot]
+						local choice = row and data.choices[row + 1]
+						if choice then
+							pick(choice)
+						end
+					end)
+					b.Parent = list
+					data.pool[slot] = b
+				end
+				data.rows[slot] = index
+				b.Name = `Entry {index}`
+				b.Position = UDim2.fromOffset(0, ROW_HEIGHT * index)
+				b.Text = data.displays[index + 1]
+				b.BackgroundTransparency = if active and index == selected then 0.85 else 1
+				b.Visible = true
+			elseif b then
+				data.rows[slot] = nil
 				b.Visible = false
 			end
 		end
+	end
+
+	local function renderLists()
+		renderList(scroll)
+		renderList(autoList)
+	end
+
+	local function clearLists()
+		for _, data in listData do
+			table.clear(data.choices)
+			table.clear(data.displays)
+		end
+	end
+
+	for list in listData do
+		list:GetPropertyChangedSignal("CanvasPosition"):Connect(function()
+			renderList(list)
+		end)
+		list:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+			renderList(list)
+		end)
 	end
 
 	local tweenInfo = TweenInfo.new(0.15)----service.SafeTweenSize(frame,UDim2.new(1,0,0,40), nil, nil,0.3, nil,function() if scrollOpen then frame.Size = UDim2.new(1,0,0,140) end end)
@@ -707,18 +771,16 @@ return function(data, env)
 	local function closeConsole()
 		if gui:IsDescendantOf(game) and not debounce then
 			debounce = true
-			hideEntries(scroll)
 			scroll.CanvasSize = UDim2.new(0,0,0,0)
 			scroll.ScrollingEnabled = false
 			frame.Size = UDim2.new(1,0,0,40)
 			scroll.Visible = false
 			autoList.Visible = false
-			hideEntries(autoList)
-			table.clear(cmdChoices)
-			table.clear(argChoices)
+			clearLists()
 			selected = 0
 			typingArgs = false
 			scrollOpen = false
+			renderLists()
 
 			if Variables.ChatEnabled then
 				service.StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Chat, true)
@@ -809,37 +871,24 @@ return function(data, env)
 		return string.sub(str, 1, start) .. spaces, string.sub(current, #spaces + 1)
 	end
 
-	local function getActiveList()
-		if typingArgs or #argChoices > 0 then
-			return autoList, argChoices
-		end
-		return scroll, cmdChoices
-	end
-
-	local highlighted
 	local function highlight()
-		local list = getActiveList()
-		local current = list:FindFirstChild(`Entry {selected}`)
-		if highlighted and highlighted ~= current then
-			highlighted.BackgroundTransparency = 1
-		end
-		highlighted = current
-		if current then
-			current.BackgroundColor3 = Color3.new(1, 1, 1)
-			current.BackgroundTransparency = 0.85
+		local list, choices = getActiveList()
 
-			--// keep it in view when moving with the arrow keys
-			local y = current.Position.Y.Offset
+		--// keep it in view when moving with the arrow keys
+		local height = list.AbsoluteSize.Y
+		if #choices > 0 and height > 0 then
+			local y = selected * ROW_HEIGHT
 			local canvasY = list.CanvasPosition.Y
 			if y < canvasY then
 				list.CanvasPosition = Vector2.new(0, y)
-			elseif y + 20 > canvasY + list.AbsoluteSize.Y then
-				list.CanvasPosition = Vector2.new(0, y + 20 - list.AbsoluteSize.Y)
+			elseif y + ROW_HEIGHT > canvasY + height then
+				list.CanvasPosition = Vector2.new(0, y + ROW_HEIGHT - height)
 			end
 		end
+		renderLists()
 	end
 
-	local function pick(choice)
+	function pick(choice)
 		text:CaptureFocus()
 		text.Text = choice[1]
 		text.CursorPosition = choice[2]
@@ -874,33 +923,10 @@ return function(data, env)
 		return {completed .. tail, #completed + 1}
 	end
 
-	local function addEntry(list, choices, display, choice, alignRight)
-		table.insert(choices, choice)
-		local index = #choices
-		local pool = entryPools[list]
-		local b = pool[index]
-		if not b then
-			b = entry:Clone()
-			b.Name = `Entry {index - 1}`
-			b.Position = UDim2.fromOffset(0, 20 * (index - 1))
-			if alignRight then
-				b.TextXAlignment = Enum.TextXAlignment.Right
-			end
-			b.MouseButton1Down:Connect(function()
-				local current = choices[index]
-				if current then
-					pick(current)
-				end
-			end)
-			b.Parent = list
-			pool[index] = b
-		end
-		if b.Text ~= display then
-			b.Text = display
-		end
-		if not b.Visible then
-			b.Visible = true
-		end
+	local function addEntry(list, display, choice)
+		local data = listData[list]
+		table.insert(data.choices, choice)
+		table.insert(data.displays, display)
 	end
 
 	--// Splits like the server does, skipping empty bits between repeated split keys
@@ -924,8 +950,7 @@ return function(data, env)
 
 	--// fills both lists for whatever is before the cursor; picking keeps what's after it
 	local function updateSuggestions(current, cursor)
-		table.clear(cmdChoices)
-		table.clear(argChoices)
+		clearLists()
 		selected = 0
 
 		local prefixText = string.sub(current, 1, cursor - 1)
@@ -963,12 +988,9 @@ return function(data, env)
 
 		for _, bucket in {exact, starts, contains} do
 			for _, cmd in bucket do
-				if #cmdChoices >= MAX_COMMANDS then
-					break
-				end
 				local v, head = cmd[1], cmd[2]
 				local rest = if typedArgs ~= "" then typedArgs elseif #v > #head then splitKey else ""
-				addEntry(scroll, cmdChoices, v, makeChoice(before .. head .. rest, tail))
+				addEntry(scroll, v, makeChoice(before .. head .. rest, tail))
 			end
 		end
 
@@ -989,15 +1011,13 @@ return function(data, env)
 
 				for _, v in UI.Autocomplete(provided, args[argIndex]) do
 					if isLast or not string.find(v, splitKey, 1, true) then
-						addEntry(autoList, argChoices, v, makeChoice(textBefore .. v .. after, argTail), true)
+						addEntry(autoList, v, makeChoice(textBefore .. v .. after, argTail))
 					end
 				end
 			end
 		end
 
 		local num, aNum = #cmdChoices, #argChoices
-		hideEntries(scroll, num)
-		hideEntries(autoList, aNum)
 		if num > 0 and not scrollOpen then
 			scrollOpenTween:Play()
 			scroll.Visible = true
@@ -1018,12 +1038,10 @@ return function(data, env)
 		scroll.Visible = false
 		autoList.Visible = false
 		scrollOpen = false
-		hideEntries(scroll)
-		hideEntries(autoList)
-		table.clear(cmdChoices)
-		table.clear(argChoices)
+		clearLists()
 		selected = 0
 		typingArgs = false
+		renderLists()
 		scroll.CanvasSize = UDim2.new()
 		autoList.CanvasSize = UDim2.new()
 		lastPrefix = nil
