@@ -1490,7 +1490,6 @@ return function(Vargs, GetEnv)
 				keyPattern = "%S+" -- If the key is a whitespace character, use any whitespace character as the pattern
 			end
 
-			--// start is where the piece sits in msg, so the last arg starts in the right place even with repeated keys or quotes
 			for start, arg in string.gmatch(msg, `()({keyPattern})`) do
 				local squoted = string.match(arg, spat)
 				local equoted = string.match(arg, epat)
