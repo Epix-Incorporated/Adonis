@@ -60,8 +60,9 @@ return function(Vargs, GetEnv)
 	end
 
 	local function RunLast()
-		specialPrefix = Remote.Get("Setting", "SpecialPrefix") or ""
-		UI.DefaultTheme = Remote.Get("Setting","DefaultTheme");
+		local settings = Remote.Get("Setting", {"DefaultTheme", "SpecialPrefix"}) or {}
+		specialPrefix = settings.SpecialPrefix or ""
+		UI.DefaultTheme = settings.DefaultTheme;
 		UI.RunLast = nil;
 	end
 

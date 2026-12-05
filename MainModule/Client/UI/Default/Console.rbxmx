@@ -597,7 +597,20 @@ return function(data, env)
 			return x[1] < y[1]
 		end)
 	end
-	setCommands(Remote.Get("FormattedCommands"))
+	--// refetched on open at most once a minute, rank changes rebuild the console anyway
+	local REFRESH_COOLDOWN = 60
+	local lastFetch
+
+	local function fetchCommands()
+		lastFetch = os.clock()
+		local formatted = Remote.Get("FormattedCommands")
+		if type(formatted) == "table" then
+			setCommands(formatted)
+		else
+			lastFetch = nil
+		end
+	end
+	fetchCommands()
 
 	local opened = false
 	local scrollOpen = false
@@ -609,6 +622,16 @@ return function(data, env)
 	local selected = 0
 	local typingArgs = false
 	local lastPrefix
+
+	--// entry buttons are made once per slot and reused, extras are just hidden
+	local entryPools = {[scroll] = {}, [autoList] = {}}
+	local function hideEntries(list, keep)
+		for i, b in entryPools[list] do
+			if i > (keep or 0) and b.Visible then
+				b.Visible = false
+			end
+		end
+	end
 
 	local tweenInfo = TweenInfo.new(0.15)----service.SafeTweenSize(frame,UDim2.new(1,0,0,40), nil, nil,0.3, nil,function() if scrollOpen then frame.Size = UDim2.new(1,0,0,140) end end)
 	local scrollOpenTween = service.TweenService:Create(frame, tweenInfo, {
@@ -684,13 +707,13 @@ return function(data, env)
 	local function closeConsole()
 		if gui:IsDescendantOf(game) and not debounce then
 			debounce = true
-			scroll:ClearAllChildren()
+			hideEntries(scroll)
 			scroll.CanvasSize = UDim2.new(0,0,0,0)
 			scroll.ScrollingEnabled = false
 			frame.Size = UDim2.new(1,0,0,40)
 			scroll.Visible = false
 			autoList.Visible = false
-			autoList:ClearAllChildren()
+			hideEntries(autoList)
 			table.clear(cmdChoices)
 			table.clear(argChoices)
 			selected = 0
@@ -747,10 +770,9 @@ return function(data, env)
 		debounce = false
 		opened = true
 
-		--// commands can change with rank or prefix, so refresh them each time
-		task.spawn(function()
-			setCommands(Remote.Get("FormattedCommands"))
-		end)
+		if not lastFetch or os.clock() - lastFetch > REFRESH_COOLDOWN then
+			task.spawn(fetchCommands)
+		end
 	end
 
 	local function isInConsoleBounds(pos)
@@ -794,17 +816,14 @@ return function(data, env)
 		return scroll, cmdChoices
 	end
 
+	local highlighted
 	local function highlight()
 		local list = getActiveList()
-		for _, other in {scroll, autoList} do
-			for _, v in other:GetChildren() do
-				if v:IsA("GuiObject") then
-					v.BackgroundTransparency = 1
-				end
-			end
-		end
-
 		local current = list:FindFirstChild(`Entry {selected}`)
+		if highlighted and highlighted ~= current then
+			highlighted.BackgroundTransparency = 1
+		end
+		highlighted = current
 		if current then
 			current.BackgroundColor3 = Color3.new(1, 1, 1)
 			current.BackgroundTransparency = 0.85
@@ -837,7 +856,14 @@ return function(data, env)
 				stop = found
 			end
 		end
-		return if stop then string.sub(tail, stop) else ""
+		if not stop then
+			return ""
+		end
+		--// keep the spacing before a batch key, e.g. "bob | :ff me"
+		while lastArg and stop > 1 and string.find(string.sub(tail, stop - 1, stop - 1), "%s") do
+			stop -= 1
+		end
+		return string.sub(tail, stop)
 	end
 
 	--// {completed text .. tail, cursor right after the completed part}
@@ -849,20 +875,32 @@ return function(data, env)
 	end
 
 	local function addEntry(list, choices, display, choice, alignRight)
-		local index = #choices
-		local b = entry:Clone()
-		b.Text = display
-		b.Name = `Entry {index}`
-		b.Position = UDim2.fromOffset(0, 20 * index)
-		if alignRight then
-			b.TextXAlignment = Enum.TextXAlignment.Right
-		end
-		b.Visible = true
-		b.Parent = list
-		b.MouseButton1Down:Connect(function()
-			pick(choice)
-		end)
 		table.insert(choices, choice)
+		local index = #choices
+		local pool = entryPools[list]
+		local b = pool[index]
+		if not b then
+			b = entry:Clone()
+			b.Name = `Entry {index - 1}`
+			b.Position = UDim2.fromOffset(0, 20 * (index - 1))
+			if alignRight then
+				b.TextXAlignment = Enum.TextXAlignment.Right
+			end
+			b.MouseButton1Down:Connect(function()
+				local current = choices[index]
+				if current then
+					pick(current)
+				end
+			end)
+			b.Parent = list
+			pool[index] = b
+		end
+		if b.Text ~= display then
+			b.Text = display
+		end
+		if not b.Visible then
+			b.Visible = true
+		end
 	end
 
 	--// Splits like the server does, skipping empty bits between repeated split keys
@@ -886,8 +924,6 @@ return function(data, env)
 
 	--// fills both lists for whatever is before the cursor; picking keeps what's after it
 	local function updateSuggestions(current, cursor)
-		scroll:ClearAllChildren()
-		autoList:ClearAllChildren()
 		table.clear(cmdChoices)
 		table.clear(argChoices)
 		selected = 0
@@ -960,6 +996,8 @@ return function(data, env)
 		end
 
 		local num, aNum = #cmdChoices, #argChoices
+		hideEntries(scroll, num)
+		hideEntries(autoList, aNum)
 		if num > 0 and not scrollOpen then
 			scrollOpenTween:Play()
 			scroll.Visible = true
@@ -980,8 +1018,8 @@ return function(data, env)
 		scroll.Visible = false
 		autoList.Visible = false
 		scrollOpen = false
-		scroll:ClearAllChildren()
-		autoList:ClearAllChildren()
+		hideEntries(scroll)
+		hideEntries(autoList)
 		table.clear(cmdChoices)
 		table.clear(argChoices)
 		selected = 0
@@ -1033,14 +1071,22 @@ return function(data, env)
 			return
 		end
 
-		--// pasted tabs are just removed, only a single typed one picks
-		if #current ~= #previous + 1 or string.find(current, "\t", tabPos + 1, true) then
-			text.Text = string.gsub(current, "\t", "")
+		--// tab over a selection replaces it, so put it back and complete from the end of it
+		local replaced = #previous - #current + 1
+		local clean = string.gsub(current, "\t", "")
+		if replaced > 0 and not string.find(current, "\t", tabPos + 1, true)
+			and string.sub(previous, 1, tabPos - 1) == string.sub(current, 1, tabPos - 1)
+			and string.sub(previous, tabPos + replaced) == string.sub(current, tabPos + 1)
+		then
+			clean = previous
+			tabPos += replaced
+		elseif #current ~= #previous + 1 or string.find(current, "\t", tabPos + 1, true) then
+			--// pasted tabs are just removed, only a single typed one picks
+			text.Text = clean
 			return
 		end
 
 		--// tab picks the highlighted entry; if the cursor moved since the list was made, redo it for where the cursor is now
-		local clean = string.gsub(current, "\t", "")
 		if string.sub(clean, 1, tabPos - 1) ~= lastPrefix and clean ~= "" then
 			updateSuggestions(clean, tabPos)
 		end
