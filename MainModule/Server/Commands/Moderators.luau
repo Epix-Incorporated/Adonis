@@ -6206,6 +6206,8 @@ return function(Vargs, env)
 			AdminLevel = "Moderators";
 			Function = function(plr: Player, args: {string})
 				local speed = tonumber(args[2]) or 2
+				local Flight = require(Deps.Assets.Fly.Flight)
+				local flyKey = Enum.KeyCode:FromName(tostring(Settings.FlyKeyCode)) or Enum.KeyCode.E
 				local scr = Deps.Assets.Fly:Clone()
 				local sVal = service.New("NumberValue", {
 					Name = "Speed";
@@ -6217,12 +6219,6 @@ return function(Vargs, env)
 					Value = not args[3] or (args[3] and (string.lower(args[3]) == "true" or string.lower(args[3]) == "yes"));
 					Parent = scr;
 				})
-				local fKey = service.New("StringValue", {
-					Name = "FlyKey";
-					Value = Settings.FlyKeyCode;
-					Parent = scr;
-				})
-
 				scr.Name = "ADONIS_FLIGHT"
 
 				for i, v in service.GetPlayers(plr, args[1]) do
@@ -6265,13 +6261,18 @@ return function(Vargs, env)
 							Parent = part
 						})
 
+						Flight.SetupContext(v, flyKey)
 						new.Parent = part
 						new.Disabled = false
+
+						if Flight.IsServerAuthority() then
+							Flight.Run(v, part, new)
+						end
 					end
 				end
                 scr:Destroy()
 
-				Functions.Hint("You are now flying - press " .. Settings.FlyKeyCode .. " to toggle flight", service.GetPlayers(plr, args[1], {DontError = true}), 10)
+				Functions.Hint(`You are now flying - press {flyKey.Name} to toggle flight`, service.GetPlayers(plr, args[1], {DontError = true}), 10)
 			end
 		};
 
@@ -6325,6 +6326,8 @@ return function(Vargs, env)
 						if oldga then oldga:Destroy() end
 						if olds then Remote.Send(v, "Function", "Unfly") olds:Destroy() end
 					end
+
+					require(Deps.Assets.Fly.Flight).DisableContext(v)
 				end
 			end
 		};
