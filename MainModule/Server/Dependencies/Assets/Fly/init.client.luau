@@ -32,14 +32,15 @@ local moveBinding: InputBinding = context.Move.Client
 local lookBinding: InputBinding = context.Look.Client
 local touchToggle: InputBinding = context.Toggle.Touch
 
---// IAS MoveAction, then whatever the control scripts feed the humanoid, then raw keys
+--// MoveAction, then humanoid MoveDirection, then raw keys
 local function getMoveVector(): Vector2
 	local contexts = player:FindFirstChild("InputContexts")
 	local characterContext = contexts and contexts:FindFirstChild("CharacterContext")
 	local moveAction = characterContext and characterContext:FindFirstChild("MoveAction")
-	if moveAction and moveAction:IsA("InputAction") then
+	--// skip if a game disabled it for custom controls
+	if moveAction and moveAction:IsA("InputAction") and moveAction.Enabled and characterContext:IsA("InputContext") and characterContext.Enabled then
 		local state = moveAction:GetState()
-		if typeof(state) == "Vector2" then
+		if typeof(state) == "Vector2" and state.Magnitude > 0 then
 			return state
 		end
 	end
@@ -88,7 +89,7 @@ if UserInputService.TouchEnabled then
 		return Enum.ContextActionResult.Sink
 	end, true)
 	ContextActionService:SetTitle(TOGGLE_ACTION, TOGGLE_ACTION)
-	--// default slot sits on the jump button
+	--// default slot overlaps jump
 	ContextActionService:SetPosition(TOGGLE_ACTION, UDim2.fromScale(0.64, 0.1))
 end
 

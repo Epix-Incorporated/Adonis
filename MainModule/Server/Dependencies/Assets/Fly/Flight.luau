@@ -1,5 +1,5 @@
---// flight logic shared by the client and, under server authority, the server (in BindToSimulation)
---// state lives in attributes on the root since those roll back on misprediction and constraints dont
+--// flight logic shared by client and server (server authority)
+--// state is kept in root attributes so it rolls back on misprediction
 
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
@@ -17,11 +17,15 @@ local NOCLIPPED = "AdonisFlyNoclipped"
 local LANDING = "AdonisFlyLanding"
 local STATE = {FLYING, SPEED, TARGET, TOGGLE_HELD, LANDING}
 
-local FRAME = 1 / 60 --// speed is studs per frame like the old loop
-local GAP = 0.5 --// distance kept from walls and floors
+local FRAME = 1 / 60 --// speed is studs per frame
+local GAP = 0.5 --// gap kept from walls and floors
 local SKIN = 0.05
-local PUSH = 2 --// how far into a loose part the target can go
-local MAX_SKIPS = 8 --// loose parts a sweep can see through before treating the rest as solid
+local PUSH = 2 --// how far the target can go into a loose part
+local MAX_SKIPS = 8 --// loose parts skipped per sweep
+local MAX_CAST = 1000 --// spherecasts cap at 1024 studs
+local MAX_PIECES = 4 --// cast budget per castAlong
+local MAX_RADIUS = 256 --// spherecast radius limit
+local MAX_SPEED = 1000 --// studs per frame
 
 local BINDINGS = {
 	Move = {"Client"},
@@ -59,7 +63,7 @@ function Flight.IsServerAuthority(): boolean
 	return Workspace.AuthorityMode == Enum.AuthorityMode.Server
 end
 
---// reused between flights, destroying it while input is still coming in makes the server warn
+--// reused between flights to avoid server warnings
 function Flight.SetupContext(player: Player, flyKey: Enum.KeyCode): InputContext
 	local existing = player:FindFirstChild(Flight.CONTEXT_NAME)
 	if existing and isValidContext(existing) then
@@ -151,6 +155,7 @@ function Flight.new(player: Player, root: BasePart, flightScript: Instance)
 		Player = player,
 		Character = character,
 		Humanoid = character:FindFirstChildOfClass("Humanoid"),
+		Standing = 2,
 		Root = root,
 		Position = position,
 		Gyro = gyro,
@@ -161,7 +166,7 @@ function Flight.new(player: Player, root: BasePart, flightScript: Instance)
 		Look = context.Look,
 		Vertical = context.Vertical,
 		Toggle = context.Toggle,
-		--// a predicting client leaves shared cleanup to the server
+		--// server handles shared cleanup
 		Predicted = Flight.IsServerAuthority() and RunService:IsClient(),
 		Parts = {},
 		RayParams = rayParams,
@@ -169,6 +174,32 @@ function Flight.new(player: Player, root: BasePart, flightScript: Instance)
 		Connections = {},
 		Destroyed = false,
 	}, Flight)
+end
+
+--// standing height, updated outside the simulation. R6 adds leg height
+function Flight:UpdateStanding()
+	if self.Destroyed then
+		return
+	end
+	local humanoid = self.Humanoid
+	local leg = self.Character:FindFirstChild("Left Leg")
+	if leg ~= self.Leg then
+		if self.LegConnection then
+			self.LegConnection:Disconnect()
+			self.LegConnection = nil
+		end
+		self.Leg = leg
+		if leg and leg:IsA("BasePart") then
+			self.LegConnection = leg:GetPropertyChangedSignal("Size"):Connect(function()
+				self:UpdateStanding()
+			end)
+		end
+	end
+	local standing = if humanoid then humanoid.HipHeight else 2
+	if humanoid and humanoid.RigType == Enum.HumanoidRigType.R6 and leg and leg:IsA("BasePart") then
+		standing += leg.Size.Y
+	end
+	self.Standing = standing
 end
 
 local function getFacing(look, fallback)
@@ -204,8 +235,7 @@ function Flight:RestoreCollisions()
 	end
 end
 
---// spherecast that passes through loose parts so they get shoved instead. skipped parts stay
---// filtered till ClearSkips so later casts in the same sweep dont find them again
+--// spherecast that skips loose parts until ClearSkips
 function Flight:Cast(origin, direction, radius)
 	local params = self.RayParams
 	while true do
@@ -225,23 +255,58 @@ function Flight:ClearSkips()
 	end
 end
 
---// how far along step a sphere can go before touching something solid. spherecasts ignore whatever
---// they start inside of, so the cast starts a sphere back unless that finds something behind us
-function Flight:Clearance(from, step, size)
-	local back = step.Unit * size
-	local hit = self:Cast(from - back, step + back + step.Unit * SKIN, size)
-	local travelled = if hit then hit.Distance - size else 0
-	if hit and travelled < 0 and (hit.Position - from).Magnitude > size + SKIN then
-		hit = self:Cast(from, step + step.Unit * SKIN, size)
-		travelled = if hit then hit.Distance else 0
+--// casts along step in pieces. returns distance, hit, and whether it ran out of pieces
+local function castAlong(self, from, step, size, piece)
+	local length = step.Magnitude
+	if length <= 0 then
+		return 0, nil, false
 	end
-	if hit then
+	local unit = step.Unit
+	local limit = MAX_CAST - size - SKIN
+	local done = 0
+	for _ = 1, MAX_PIECES do
+		local segment = math.min(limit, length - done)
+		local travelled, hit = piece(self, from + unit * done, unit * segment, size)
+		if hit then
+			return math.max(done + travelled, 0), hit, false
+		end
+		done += segment
+		if done >= length then
+			return length, nil, false
+		end
+	end
+	return done, nil, true
+end
+
+--// starts a sphere back since spherecasts ignore initial overlaps
+local function solidPiece(self, from, piece, size)
+	local unit = piece.Unit
+	local back = unit * size
+	local hit = self:Cast(from - back, piece + back + unit * SKIN, size)
+	if hit and hit.Distance < size and (hit.Position - from).Magnitude > size + SKIN then
+		hit = self:Cast(from, piece + unit * SKIN, size)
+		return if hit then hit.Distance else 0, hit
+	end
+	return if hit then hit.Distance - size else 0, hit
+end
+
+--// like solidPiece but includes loose parts
+local function anyPiece(self, from, piece, size)
+	local back = piece.Unit * size
+	local hit = Workspace:Spherecast(from - back, size, piece + back, self.RayParams)
+	return if hit then hit.Distance - size else 0, hit
+end
+
+--// distance clear along step
+function Flight:Clearance(from, step, size)
+	local travelled, hit, short = castAlong(self, from, step, size, solidPiece)
+	if hit or short then
 		return step.Unit * math.max(travelled - SKIN, 0), hit
 	end
 	return step, nil
 end
 
---// moves from by delta and slides along whatever it hits
+--// move and slide along hits
 function Flight:Slide(from, delta, size)
 	if delta.Magnitude <= 1e-3 then
 		return from + delta
@@ -260,23 +325,24 @@ end
 
 function Flight:Sweep(target, step)
 	local root = self.Root
-	local radius = root.Size.X / 2 --// only the root and torso collide
+	local radius = root.Size.X / 2 --// root and torso only
 	self.RayParams.CollisionGroup = root.CollisionGroup
-	local size = radius + GAP
+	local size = math.min(radius + GAP, MAX_RADIUS)
 
 	target = self:Slide(target, step, size)
-	--// stop the body cutting corners behind the target
+	--// prevent corner cutting
 	target = self:Slide(root.Position, target - root.Position, size)
 	self:ClearSkips()
 
-	--// let the target a little way into a loose part to push it, past that slide along it like a wall
+	--// push loose parts, slide along them past PUSH
 	local reach = target - root.Position
 	if reach.Magnitude > 1e-3 then
-		local probe = radius * 0.9 --// under torso size so rubbing along a row of parts isnt an overlap
-		local back = reach.Unit * probe
-		local hit = Workspace:Spherecast(root.Position - back, probe, reach + back, self.RayParams)
-		local limit = if hit then math.max(hit.Distance - probe, 0) + PUSH else math.huge
-		if hit and not hit.Instance:IsGrounded() and reach.Magnitude > limit then
+		--// smaller than torso to avoid edge overlaps
+		local distance, hit, short = castAlong(self, root.Position, reach, math.min(radius * 0.9, MAX_RADIUS), anyPiece)
+		local limit = if hit then distance + PUSH else math.huge
+		if short then
+			target = root.Position + reach.Unit * distance
+		elseif hit and not hit.Instance:IsGrounded() and reach.Magnitude > limit then
 			local slide = reach - reach.Unit * limit
 			slide -= hit.Normal * slide:Dot(hit.Normal)
 			target = self:Slide(root.Position + reach.Unit * limit, slide, size)
@@ -284,8 +350,8 @@ function Flight:Sweep(target, step)
 		end
 	end
 
-	--// hold standing height over the floor (loose parts included) without going into a ceiling
-	local floorGap = (if self.Humanoid then self.Humanoid.HipHeight else 2) + root.Size.Y / 2 + GAP
+	--// keep standing height, clamp to ceiling
+	local floorGap = self.Standing + root.Size.Y / 2 + GAP
 	local floor = Workspace:Raycast(target, Vector3.new(0, -floorGap, 0), self.RayParams)
 	if floor then
 		local y = floor.Position.Y + floorGap
@@ -298,7 +364,7 @@ function Flight:Sweep(target, step)
 	return target
 end
 
---// runs inside the simulation under server authority, so everything from the client gets checked
+--// runs in the simulation under server authority, validates client input
 function Flight:Step(dt)
 	local root, position, gyro = self.Root, self.Position, self.Gyro
 
@@ -312,23 +378,23 @@ function Flight:Step(dt)
 	root:SetAttribute(FLYING, flying)
 
 	if not flying then
-		--// a correction can turn PlatformStand back on till the server sees the toggle, so keep the
-		--// character upright for a bit or it tumbles
+		--// keep upright briefly since corrections can restore PlatformStand
 		local landing = if wasFlying ~= false then 0.5 else root:GetAttribute(LANDING) or 0
 		root:SetAttribute(LANDING, if landing > dt then landing - dt else nil)
+		if wasFlying ~= false then
+			root:SetAttribute(SPEED, nil)
+			root:SetAttribute(TARGET, nil)
+			self:RestoreCollisions()
+		end
 		position.MaxForce = 0
 		gyro.RigidityEnabled = false --// rigid ignores MaxTorque
-		if landing > 0 and self.Humanoid and self.Humanoid.PlatformStand then
+		--// only correct when tipping
+		if landing > 0 and root.CFrame.UpVector.Y < 0.95 then
 			local look = root.CFrame.LookVector * Vector3.new(1, 0, 1)
 			gyro.CFrame = if look.Magnitude > 1e-3 then CFrame.lookAt(Vector3.zero, look) else CFrame.identity
 			gyro.MaxTorque = 9e9
 		else
 			gyro.MaxTorque = 0
-		end
-		if wasFlying ~= false then
-			root:SetAttribute(SPEED, nil)
-			root:SetAttribute(TARGET, nil)
-			self:RestoreCollisions()
 		end
 		return
 	end
@@ -338,19 +404,18 @@ function Flight:Step(dt)
 		target = root.Position
 		gyro.CFrame = root.CFrame
 	elseif not self.Predicted then
-		--// follow :tp and anything else that moves the AlignPosition. a predicting client just gets corrected
+		--// follow :tp and external AlignPosition moves
 		if self.Character:GetAttribute("ADONIS_isTeleporting") then
 			target = root.Position
 		elseif (position.Position - target).Magnitude > 1e-3 then
 			target = position.Position
 		end
 	end
-	--// limited so loose parts get pushed instead of dragging you through them. at least default
-	--// gravity so it still works in zero gravity
+	--// capped so loose parts get pushed, min gravity for zero-g
 	position.MaxForce = root.AssemblyMass * math.max(Workspace.Gravity, 196.2) * 30
 	position.Responsiveness = 40
 	gyro.MaxTorque = 9e9
-	gyro.RigidityEnabled = true --// so bumping into loose parts doesnt spin you around
+	gyro.RigidityEnabled = true --// prevents spinning on impact
 
 	local facing = getFacing(self.Look:GetState(), root.CFrame)
 	local move = getMove(self.Move:GetState())
@@ -362,6 +427,8 @@ function Flight:Step(dt)
 	local topSpeed = self.Speed.Value
 	if not isFinite(topSpeed) or topSpeed < 0 then
 		topSpeed = 0
+	elseif topSpeed > MAX_SPEED then
+		topSpeed = MAX_SPEED
 	end
 	local frames = math.min(dt / FRAME, 6)
 	local speed = 1
@@ -370,7 +437,7 @@ function Flight:Step(dt)
 	end
 	root:SetAttribute(SPEED, speed)
 
-	--// keep the target within half a second of top speed of the root
+	--// limit target lead
 	local offset = target - root.Position
 	local maxLead = topSpeed * 30 + 4
 	if offset.Magnitude > maxLead then
@@ -393,10 +460,10 @@ function Flight:Step(dt)
 
 	root:SetAttribute(TARGET, target)
 	position.Position = target
-	gyro.CFrame = facing * CFrame.Angles(-move.Y * math.rad(speed * 7.5), 0, 0)
+	gyro.CFrame = facing * CFrame.Angles(-move.Y * math.rad(math.min(speed * 7.5, 45)), 0, 0) --// lean capped at 45 degrees
 end
 
---// PlatformStand cant be set in the simulation. only written on toggle so a :stun isnt undone
+--// PlatformStand cant be set in the simulation, only set on toggle
 function Flight:Apply()
 	local humanoid = self.Humanoid
 	if not humanoid then
@@ -422,11 +489,15 @@ function Flight:Destroy()
 		connection:Disconnect()
 	end
 	table.clear(self.Connections)
+	if self.LegConnection then
+		self.LegConnection:Disconnect()
+		self.LegConnection = nil
+	end
 	if self.OnDestroy then
 		task.spawn(self.OnDestroy)
 	end
 
-	--// the server restoring collisions doesnt reach a predicting client
+	--// predicted clients restore their own collisions
 	self:RestoreCollisions()
 	if self.Predicted then
 		return
@@ -464,16 +535,22 @@ function Flight.Run(player: Player, root: BasePart, flightScript: Instance)
 		if part:IsA("BasePart") then
 			parts[part] = true
 		end
+		if part.Name == "Left Leg" then
+			self:UpdateStanding()
+		end
 	end))
 	table.insert(connections, self.Character.DescendantRemoving:Connect(function(part)
 		parts[part] = nil
+		if part == self.Leg then
+			task.defer(self.UpdateStanding, self)
+		end
 		if part:IsA("BasePart") and part:GetAttribute(NOCLIPPED) then
 			part.CanCollide = true
 			part:SetAttribute(NOCLIPPED, nil)
 		end
 	end))
 
-	--// the last flight might not have cleaned up if its script died
+	--// clean up after a previous flight
 	self:RestoreCollisions()
 	if not self.Predicted then
 		for _, attribute in STATE do
@@ -485,7 +562,7 @@ function Flight.Run(player: Player, root: BasePart, flightScript: Instance)
 		table.insert(connections, RunService:BindToSimulation(function(dt)
 			self:Step(dt)
 		end, Enum.StepFrequency.Hz60))
-		--// PostSimulation also fires while the client resimulates after a correction, PreRender doesnt
+		--// PreRender doesnt fire during resimulation
 		local applyEvent = if self.Predicted then RunService.PreRender else RunService.PostSimulation
 		table.insert(connections, applyEvent:Connect(function()
 			self:Apply()
@@ -505,9 +582,13 @@ function Flight.Run(player: Player, root: BasePart, flightScript: Instance)
 			end
 		end))
 	end
+	self:UpdateStanding()
 	if self.Humanoid then
 		table.insert(connections, self.Humanoid.Died:Connect(function()
 			self:Destroy()
+		end))
+		table.insert(connections, self.Humanoid:GetPropertyChangedSignal("HipHeight"):Connect(function()
+			self:UpdateStanding()
 		end))
 	end
 
