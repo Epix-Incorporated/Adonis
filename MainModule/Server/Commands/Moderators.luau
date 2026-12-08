@@ -3533,6 +3533,7 @@ return function(Vargs, env)
 					local Humanoid = v.Character and v.Character:FindFirstChildOfClass("Humanoid")
 
 					if Humanoid then
+						Humanoid:SetAttribute("ADONIS_isStunned", true)
 						Humanoid.PlatformStand = true
 					end
 				end
@@ -3551,6 +3552,7 @@ return function(Vargs, env)
 					local Humanoid = v.Character and v.Character:FindFirstChildOfClass("Humanoid")
 
 					if Humanoid then
+						Humanoid:SetAttribute("ADONIS_isStunned", nil)
 						Humanoid.PlatformStand = false
 					end
 				end
@@ -6327,7 +6329,7 @@ return function(Vargs, env)
 						if olds then Remote.Send(v, "Function", "Unfly") olds:Destroy() end
 					end
 
-					require(Deps.Assets.Fly.Flight).DisableContext(v)
+					require(Deps.Assets.Fly.Flight).RemoveContext(v)
 				end
 			end
 		};

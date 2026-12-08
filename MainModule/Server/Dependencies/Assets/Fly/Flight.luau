@@ -16,6 +16,7 @@ local TOGGLE_HELD = "AdonisFlyToggleHeld"
 local NOCLIPPED = "AdonisFlyNoclipped"
 local LANDING = "AdonisFlyLanding"
 local STATE = {FLYING, SPEED, TARGET, TOGGLE_HELD, LANDING}
+local STUNNED = "ADONIS_isStunned" --// set on the humanoid by :stun
 
 local FRAME = 1 / 60 --// speed is studs per frame
 local GAP = 0.5 --// gap kept from walls and floors
@@ -35,28 +36,60 @@ local BINDINGS = {
 }
 
 local active = {}
+local removing = setmetatable({}, {__mode = "k"}) --// contexts waiting to be removed
 
 local function isFinite(n)
 	return n == n and n > -math.huge and n < math.huge
 end
 
-local function isValidContext(context)
-	if not context:IsA("InputContext") then
-		return false
-	end
+local function findChild(parent, name, class)
+	local child = parent:FindFirstChild(name)
+	return if child and child:IsA(class) then child else nil
+end
+
+local function waitFor(parent, name, class)
+	local child = parent:WaitForChild(name, 10)
+	return if child and child:IsA(class) then child else nil
+end
+
+local function hasBindings(context, find)
 	for actionName, bindings in BINDINGS do
-		local action = context:FindFirstChild(actionName)
-		if not action or not action:IsA("InputAction") then
-			return false
-		end
+		local action = find(context, actionName, "InputAction")
 		for _, name in bindings do
-			local binding = action:FindFirstChild(name)
-			if not binding or not binding:IsA("InputBinding") then
+			if not action or not find(action, name, "InputBinding") then
 				return false
 			end
 		end
 	end
 	return true
+end
+
+--// R6 has a HipHeight of 0 and stands on its legs
+local function getStanding(character, humanoid)
+	if not humanoid then
+		return 2
+	end
+	local height = humanoid.HipHeight
+	if humanoid.RigType == Enum.HumanoidRigType.R6 then
+		local leg = character:FindFirstChild("Left Leg")
+		if leg and leg:IsA("BasePart") then
+			height += leg.Size.Y
+		end
+	end
+	return height
+end
+
+local function restore(part)
+	if part:GetAttribute(NOCLIPPED) then
+		part.CanCollide = true
+		part:SetAttribute(NOCLIPPED, nil)
+	end
+end
+
+local function clearState(root)
+	for _, attribute in STATE do
+		root:SetAttribute(attribute, nil)
+	end
 end
 
 function Flight.IsServerAuthority(): boolean
@@ -66,7 +99,8 @@ end
 --// reused between flights to avoid server warnings
 function Flight.SetupContext(player: Player, flyKey: Enum.KeyCode): InputContext
 	local existing = player:FindFirstChild(Flight.CONTEXT_NAME)
-	if existing and isValidContext(existing) then
+	if existing and existing:IsA("InputContext") and hasBindings(existing, findChild) then
+		removing[existing] = nil
 		existing.Toggle.Keyboard.KeyCode = flyKey
 		existing.Enabled = true
 		return existing
@@ -115,16 +149,24 @@ function Flight.SetupContext(player: Player, flyKey: Enum.KeyCode): InputContext
 	return context
 end
 
-function Flight.DisableContext(player: Player)
+--// waits for the client to zero its input first, removing a context with live input warns
+function Flight.RemoveContext(player: Player)
 	local context = player:FindFirstChild(Flight.CONTEXT_NAME)
-	if context and context:IsA("InputContext") then
-		context.Enabled = false
+	if not context or not context:IsA("InputContext") then
+		return
 	end
-end
-
-local function waitFor(parent, name, class)
-	local child = parent:WaitForChild(name, 10)
-	return if child and child:IsA(class) then child else nil
+	local token = {}
+	removing[context] = token
+	task.delay(1, function()
+		if removing[context] ~= token then
+			return
+		end
+		context.Enabled = false
+		task.wait(1)
+		if removing[context] == token then
+			context:Destroy()
+		end
+	end)
 end
 
 function Flight.new(player: Player, root: BasePart, flightScript: Instance)
@@ -134,15 +176,7 @@ function Flight.new(player: Player, root: BasePart, flightScript: Instance)
 	local gyro = position and waitFor(root, "ADONIS_FLIGHT_GYRO", "AlignOrientation")
 	local speed = gyro and waitFor(flightScript, "Speed", "NumberValue")
 	local noclip = speed and waitFor(flightScript, "Noclip", "BoolValue")
-	for name, bindings in BINDINGS do
-		local action = noclip and waitFor(context, name, "InputAction")
-		for _, binding in bindings do
-			if not action or not waitFor(action, binding, "InputBinding") then
-				return nil
-			end
-		end
-	end
-	if not noclip or not isValidContext(context) or not flightScript:IsDescendantOf(game) then
+	if not noclip or not hasBindings(context, waitFor) or not flightScript:IsDescendantOf(game) then
 		return nil
 	end
 
@@ -151,11 +185,12 @@ function Flight.new(player: Player, root: BasePart, flightScript: Instance)
 	rayParams.FilterType = Enum.RaycastFilterType.Exclude
 	rayParams.RespectCanCollide = true
 
+	local humanoid = character:FindFirstChildOfClass("Humanoid")
 	return setmetatable({
 		Player = player,
 		Character = character,
-		Humanoid = character:FindFirstChildOfClass("Humanoid"),
-		Standing = 2,
+		Humanoid = humanoid,
+		Standing = getStanding(character, humanoid),
 		Root = root,
 		Position = position,
 		Gyro = gyro,
@@ -174,32 +209,6 @@ function Flight.new(player: Player, root: BasePart, flightScript: Instance)
 		Connections = {},
 		Destroyed = false,
 	}, Flight)
-end
-
---// standing height, updated outside the simulation. R6 adds leg height
-function Flight:UpdateStanding()
-	if self.Destroyed then
-		return
-	end
-	local humanoid = self.Humanoid
-	local leg = self.Character:FindFirstChild("Left Leg")
-	if leg ~= self.Leg then
-		if self.LegConnection then
-			self.LegConnection:Disconnect()
-			self.LegConnection = nil
-		end
-		self.Leg = leg
-		if leg and leg:IsA("BasePart") then
-			self.LegConnection = leg:GetPropertyChangedSignal("Size"):Connect(function()
-				self:UpdateStanding()
-			end)
-		end
-	end
-	local standing = if humanoid then humanoid.HipHeight else 2
-	if humanoid and humanoid.RigType == Enum.HumanoidRigType.R6 and leg and leg:IsA("BasePart") then
-		standing += leg.Size.Y
-	end
-	self.Standing = standing
 end
 
 local function getFacing(look, fallback)
@@ -228,10 +237,7 @@ end
 
 function Flight:RestoreCollisions()
 	for part in self.Parts do
-		if part:GetAttribute(NOCLIPPED) then
-			part.CanCollide = true
-			part:SetAttribute(NOCLIPPED, nil)
-		end
+		restore(part)
 	end
 end
 
@@ -424,12 +430,7 @@ function Flight:Step(dt)
 		direction = direction.Unit
 	end
 
-	local topSpeed = self.Speed.Value
-	if not isFinite(topSpeed) or topSpeed < 0 then
-		topSpeed = 0
-	elseif topSpeed > MAX_SPEED then
-		topSpeed = MAX_SPEED
-	end
+	local topSpeed = if isFinite(self.Speed.Value) then math.clamp(self.Speed.Value, 0, MAX_SPEED) else 0
 	local frames = math.min(dt / FRAME, 6)
 	local speed = 1
 	if direction.Magnitude > 0 then
@@ -463,16 +464,19 @@ function Flight:Step(dt)
 	gyro.CFrame = facing * CFrame.Angles(-move.Y * math.rad(math.min(speed * 7.5, 45)), 0, 0) --// lean capped at 45 degrees
 end
 
---// PlatformStand cant be set in the simulation, only set on toggle
+--// runs outside the simulation. PlatformStand only written on change, stays on while stunned
 function Flight:Apply()
 	local humanoid = self.Humanoid
+	self.Standing = getStanding(self.Character, humanoid)
 	if not humanoid then
 		return
 	end
 	local flying = self.Root:GetAttribute(FLYING) ~= false
-	if flying ~= self.AppliedFlying then
-		self.AppliedFlying = flying
-		humanoid.PlatformStand = flying
+	local stunned = humanoid:GetAttribute(STUNNED) == true
+	if flying ~= self.AppliedFlying or stunned ~= self.AppliedStunned then
+		self.AppliedFlying, self.AppliedStunned = flying, stunned
+		self.AppliedStand = flying or stunned
+		humanoid.PlatformStand = self.AppliedStand
 	end
 end
 
@@ -489,10 +493,6 @@ function Flight:Destroy()
 		connection:Disconnect()
 	end
 	table.clear(self.Connections)
-	if self.LegConnection then
-		self.LegConnection:Disconnect()
-		self.LegConnection = nil
-	end
 	if self.OnDestroy then
 		task.spawn(self.OnDestroy)
 	end
@@ -503,15 +503,13 @@ function Flight:Destroy()
 		return
 	end
 
-	if self.Humanoid and self.AppliedFlying then
-		self.Humanoid.PlatformStand = false
+	if self.Humanoid and self.AppliedStand then
+		self.Humanoid.PlatformStand = self.Humanoid:GetAttribute(STUNNED) == true
 	end
 	self.Position.MaxForce = 0
 	self.Gyro.MaxTorque = 0
 	self.Gyro.RigidityEnabled = false
-	for _, attribute in STATE do
-		self.Root:SetAttribute(attribute, nil)
-	end
+	clearState(self.Root)
 end
 
 function Flight.Run(player: Player, root: BasePart, flightScript: Instance)
@@ -535,27 +533,18 @@ function Flight.Run(player: Player, root: BasePart, flightScript: Instance)
 		if part:IsA("BasePart") then
 			parts[part] = true
 		end
-		if part.Name == "Left Leg" then
-			self:UpdateStanding()
-		end
 	end))
 	table.insert(connections, self.Character.DescendantRemoving:Connect(function(part)
 		parts[part] = nil
-		if part == self.Leg then
-			task.defer(self.UpdateStanding, self)
-		end
-		if part:IsA("BasePart") and part:GetAttribute(NOCLIPPED) then
-			part.CanCollide = true
-			part:SetAttribute(NOCLIPPED, nil)
+		if part:IsA("BasePart") then
+			restore(part)
 		end
 	end))
 
 	--// clean up after a previous flight
 	self:RestoreCollisions()
 	if not self.Predicted then
-		for _, attribute in STATE do
-			root:SetAttribute(attribute, nil)
-		end
+		clearState(root)
 	end
 
 	if Flight.IsServerAuthority() then
@@ -582,13 +571,9 @@ function Flight.Run(player: Player, root: BasePart, flightScript: Instance)
 			end
 		end))
 	end
-	self:UpdateStanding()
 	if self.Humanoid then
 		table.insert(connections, self.Humanoid.Died:Connect(function()
 			self:Destroy()
-		end))
-		table.insert(connections, self.Humanoid:GetPropertyChangedSignal("HipHeight"):Connect(function()
-			self:UpdateStanding()
 		end))
 	end
 
