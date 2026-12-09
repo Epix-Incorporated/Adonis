@@ -746,13 +746,6 @@ return function(Vargs, GetEnv)
 			Remote.Clients[key] = keyData
 
 			local ran, err = Pcall(function()
-				task.spawn(function()
-					if Anti.UserSpoofCheck(p) then
-						Remote.Clients[key] = nil;
-						Anti.Detected(p, "kick", "Username Spoofing");
-					end
-				end)
-
 				local PlayerData = Core.GetPlayer(p)
 				local level = Admin.GetLevel(p)
 				local banned, reason = Admin.CheckBan(p)

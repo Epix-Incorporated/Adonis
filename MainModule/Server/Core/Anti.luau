@@ -44,7 +44,6 @@ return function(Vargs, GetEnv)
 		Init = Init;
 		RunAfterPlugins = RunAfterPlugins;
 		ClientTimeoutLimit = 300; --// ... Five minutes without communication seems long enough right?
-		SpoofCheckCache = {};
 		KickedPlayers = setmetatable({}, {__mode = "k"});
 
 		RemovePlayer = function(p, info)
@@ -88,37 +87,6 @@ return function(Vargs, GetEnv)
 							end
 						end
 					end
-				end
-			end
-		end;
-
-		UserSpoofCheck = function(p)
-			--// Supplied by BetterAccount
-			if not service.RunService:IsStudio() then
-				local userService = service.UserService;
-				local success,err = pcall(function()
-					local userInfo = Anti.SpoofCheckCache[p.UserId] or userService:GetUserInfosByUserIdsAsync({p.UserId})
-					local data = userInfo and userInfo[1];
-
-					Anti.SpoofCheckCache[p.UserId] = userInfo;
-
-					if data and data.Id == p.UserId then
-						if p.Name ~= data.Username or p.DisplayName ~= data.DisplayName then
-							return true
-						end
-					else
-						for i,user in userInfo do
-							if user.Id == p.UserId then
-								if p.Name ~= user.Username or p.DisplayName ~= user.DisplayName then
-									return true
-								end
-							end
-						end
-					end
-				end)
-
-				if not success then
-					warn(`Failed to check validity of player's name, reason: {err}`)
 				end
 			end
 		end;
