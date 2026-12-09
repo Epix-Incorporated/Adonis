@@ -1280,7 +1280,19 @@ return function(Vargs, GetEnv)
 		Unfly = function()
 			local Humanoid: Humanoid = service.Player.Character and service.Player.Character:FindFirstChildOfClass("Humanoid")
 			if Humanoid then
-				Humanoid.PlatformStand = false
+				Humanoid.PlatformStand = Humanoid:GetAttribute("ADONIS_isStunned") == true
+			end
+
+			--// zero fly input so the server can remove the context without warnings
+			local Context = service.Player:FindFirstChild("ADONIS_FLIGHT_INPUT")
+			if Context and Context:IsA("InputContext") then
+				for Name, Value in {Move = Vector2.zero, Look = Vector3.zero} do
+					local Action = Context:FindFirstChild(Name)
+					local Binding = Action and Action:FindFirstChild("Client")
+					if Binding and Binding:IsA("InputBinding") then
+						pcall(Binding.Fire, Binding, Value)
+					end
+				end
 			end
 		end;
 
