@@ -29,7 +29,12 @@ return function(Vargs, GetEnv)
 		Variables.BanMessage = Settings.BanMessage
 		Variables.LockMessage = Settings.LockMessage
 		Variables.SizeLimit = Settings.SizeLimit or Variables.SizeLimit
-		Variables.ChatCreateRobloxCommands = Settings.ChatCreateRobloxCommands == nil and Variables.ChatCreateRobloxCommands or Settings.ChatCreateRobloxCommands
+		local platformChatOk, platformChat = pcall(function()
+			return service.TextChatService.PlatformIntegratedChat
+		end)
+		local platformChatEnabled = platformChatOk and (platformChat == true or (typeof(platformChat) == "EnumItem" and platformChat.Name == "Enabled"))
+
+		Variables.ChatCreateRobloxCommands = platformChatEnabled or (Settings.ChatCreateRobloxCommands == nil and Variables.ChatCreateRobloxCommands or Settings.ChatCreateRobloxCommands)
 		Variables.DisableRejoinAtMaxPlayers = Settings.DisableRejoinAtMaxPlayers or Variables.DisableRejoinAtMaxPlayers
 
 		for _, v in Settings.Cameras or {} do
