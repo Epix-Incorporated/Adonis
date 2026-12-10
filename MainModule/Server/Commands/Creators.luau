@@ -84,7 +84,35 @@ return function(Vargs, env)
 
 		GlobalPlace = {
 			Prefix = Settings.Prefix;
-			Commands = {"globalplace", "gplace", "globalforceplace"};
+			Commands = {"globalplace", "gplace"};
+			Args = {"placeId"};
+			Description = "Prompt all game-players to teleport to a desired place";
+			Category = "Teleportation";
+			AdminLevel = "Creators";
+			CrossServerDenied = true;
+			IsCrossServer = true;
+			NoStudio = true;
+			Function = function(plr: Player, args: {string})
+				local placeId = assert(tonumber(args[1]), "Invalid/missing PlaceId (argument #1)")
+
+				local ans = Remote.GetGui(plr, "YesNoPrompt", {
+					Title = "Prompt all users to teleport?";
+					Icon = server.MatIcons.Warning;
+					Question = `Would you really like to prompt all game-players to teleport to place '{placeId}'?`;
+				})
+				if ans == "Yes" then
+					if not Core.CrossServer("NewRunCommand", {Name = plr.Name; UserId = plr.UserId, AdminLevel = Admin.GetLevel(plr)}, `{Settings.Prefix}place all {placeId}`) then
+						error("CrossServer handler not ready; please try again later")
+					end
+				else
+					Functions.Hint("Operation cancelled", {plr})
+				end
+			end;
+		};
+
+		GlobalForcePlace = {
+			Prefix = Settings.Prefix;
+			Commands = {"globalforceplace", "gforceplace"};
 			Args = {"placeId"};
 			Description = "Force all game-players to teleport to a desired place";
 			Category = "Teleportation";
@@ -93,7 +121,7 @@ return function(Vargs, env)
 			IsCrossServer = true;
 			NoStudio = true;
 			Function = function(plr: Player, args: {string})
-				local placeId = assert(tonumber(args[1]), "Invalid/missing PlaceId (argument #2)")
+				local placeId = assert(tonumber(args[1]), "Invalid/missing PlaceId (argument #1)")
 
 				local ans = Remote.GetGui(plr, "YesNoPrompt", {
 					Title = "Force-teleport all users?";
