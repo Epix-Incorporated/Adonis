@@ -131,7 +131,7 @@
 					<Ref name="NextSelectionUp">null</Ref>
 					<UDim2 name="Position">
 						<XS>1</XS>
-						<XO>-125</XO>
+						<XO>-185</XO>
 						<YS>0</YS>
 						<YO>35</YO>
 					</UDim2>
@@ -156,7 +156,7 @@
 					<int name="SelectionOrder">0</int>
 					<UDim2 name="Size">
 						<XS>0</XS>
-						<XO>120</XO>
+						<XO>180</XO>
 						<YS>0</YS>
 						<YO>100</YO>
 					</UDim2>
@@ -403,7 +403,7 @@
 					<int name="SelectionOrder">0</int>
 					<UDim2 name="Size">
 						<XS>1</XS>
-						<XO>-130</XO>
+						<XO>-190</XO>
 						<YS>0</YS>
 						<YO>100</YO>
 					</UDim2>
@@ -563,17 +563,139 @@ return function(data, env)
 	local autoList = frame.PlayerList
 	local entry = gui.Entry
 
-	local Settings = Remote.Get("Setting", {"SplitKey", "ConsoleKeyCode", "BatchKey", "Prefix"})
-	local splitKey = Settings.SplitKey
+	local Settings = Remote.Get("Setting", {"SplitKey", "ConsoleKeyCode", "BatchKey", "Prefix"}) or {}
+	local splitKey = if type(Settings.SplitKey) == "string" and Settings.SplitKey ~= "" then Settings.SplitKey else " "
 	local consoleKey = Settings.ConsoleKeyCode
 	local batchKey = Settings.BatchKey
-	local prefix = Settings.Prefix
-	local commands = Remote.Get("FormattedCommands") or {}
+	local prefixes = if type(Settings.Prefix) == "table" then Settings.Prefix else {Settings.Prefix}
+
+	--// command list only uses the first prefix, so ;kill is matched as :kill
+	local function toMainPrefix(str)
+		for i = 2, #prefixes do
+			local alt = prefixes[i]
+			if type(alt) == "string" and alt ~= "" and string.sub(str, 1, #alt) == alt then
+				return prefixes[1] .. string.sub(str, #alt + 1)
+			end
+		end
+		return str
+	end
+
+	--// {formatted command, name, lowercase name, lowercase formatted command}, sorted
+	local commands = {}
+	local function setCommands(formatted)
+		if type(formatted) ~= "table" then
+			return
+		end
+		table.clear(commands)
+		for _, v in formatted do
+			local head = string.split(v, splitKey)[1]
+			table.insert(commands, {v, head, string.lower(head), string.lower(v)})
+		end
+		table.sort(commands, function(x, y)
+			return x[1] < y[1]
+		end)
+	end
+	--// refetched on open at most once a minute, rank changes rebuild the console anyway
+	local REFRESH_COOLDOWN = 60
+	local lastFetch
+
+	local function fetchCommands()
+		lastFetch = os.clock()
+		local formatted = Remote.Get("FormattedCommands")
+		if type(formatted) == "table" then
+			setCommands(formatted)
+		else
+			lastFetch = nil
+		end
+	end
+	fetchCommands()
 
 	local opened = false
-	local scrolling = false
 	local scrollOpen = false
 	local debounce = false
+
+	--// {text, cursor} each list entry turns the box into when picked
+	local cmdChoices = {}
+	local argChoices = {}
+	local selected = 0
+	local typingArgs = false
+	local lastPrefix
+
+	local function getActiveList()
+		if typingArgs or #argChoices > 0 then
+			return autoList, argChoices
+		end
+		return scroll, cmdChoices
+	end
+
+	--// only rows in view get a button, they're moved and relabelled as the list scrolls
+	local ROW_HEIGHT = 20
+	local listData = {
+		[scroll] = {choices = cmdChoices, displays = {}, pool = {}, rows = {}},
+		[autoList] = {choices = argChoices, displays = {}, pool = {}, rows = {}, alignRight = true},
+	}
+	local pick
+
+	local function renderList(list)
+		local data = listData[list]
+		local count = #data.choices
+		local first = math.max(math.floor(list.CanvasPosition.Y / ROW_HEIGHT), 0)
+		local rows = math.ceil(list.AbsoluteSize.Y / ROW_HEIGHT) + 1
+		local active = getActiveList() == list
+
+		for slot = 1, math.max(rows, #data.pool) do
+			local index = first + slot - 1
+			local b = data.pool[slot]
+			if slot <= rows and index < count then
+				if not b then
+					b = entry:Clone()
+					b.BackgroundColor3 = Color3.new(1, 1, 1)
+					if data.alignRight then
+						b.TextXAlignment = Enum.TextXAlignment.Right
+					end
+					b.MouseButton1Down:Connect(function()
+						local row = data.rows[slot]
+						local choice = row and data.choices[row + 1]
+						if choice then
+							pick(choice)
+						end
+					end)
+					b.Parent = list
+					data.pool[slot] = b
+				end
+				data.rows[slot] = index
+				b.Name = `Entry {index}`
+				b.Position = UDim2.fromOffset(0, ROW_HEIGHT * index)
+				b.Text = data.displays[index + 1]
+				b.BackgroundTransparency = if active and index == selected then 0.85 else 1
+				b.Visible = true
+			elseif b then
+				data.rows[slot] = nil
+				b.Visible = false
+			end
+		end
+	end
+
+	local function renderLists()
+		renderList(scroll)
+		renderList(autoList)
+	end
+
+	local function clearLists()
+		for _, data in listData do
+			table.clear(data.choices)
+			table.clear(data.displays)
+		end
+	end
+
+	for list in listData do
+		list:GetPropertyChangedSignal("CanvasPosition"):Connect(function()
+			renderList(list)
+		end)
+		list:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+			renderList(list)
+		end)
+	end
 
 	local tweenInfo = TweenInfo.new(0.15)----service.SafeTweenSize(frame,UDim2.new(1,0,0,40), nil, nil,0.3, nil,function() if scrollOpen then frame.Size = UDim2.new(1,0,0,140) end end)
 	local scrollOpenTween = service.TweenService:Create(frame, tweenInfo, {
@@ -649,13 +771,16 @@ return function(data, env)
 	local function closeConsole()
 		if gui:IsDescendantOf(game) and not debounce then
 			debounce = true
-			scroll:ClearAllChildren()
 			scroll.CanvasSize = UDim2.new(0,0,0,0)
 			scroll.ScrollingEnabled = false
 			frame.Size = UDim2.new(1,0,0,40)
 			scroll.Visible = false
 			autoList.Visible = false
+			clearLists()
+			selected = 0
+			typingArgs = false
 			scrollOpen = false
+			renderLists()
 
 			if Variables.ChatEnabled then
 				service.StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Chat, true)
@@ -706,6 +831,10 @@ return function(data, env)
 		text.Text = ""
 		debounce = false
 		opened = true
+
+		if not lastFetch or os.clock() - lastFetch > REFRESH_COOLDOWN then
+			task.spawn(fetchCommands)
+		end
 	end
 
 	local function isInConsoleBounds(pos)
@@ -726,106 +855,321 @@ return function(data, env)
 		end
 	end)
 
+	--// Splits off everything before the command being typed, so batched commands (:kill me | :ff bob) only complete the last one
+	local function splitBatch(str)
+		local start = 0
+		if batchKey and batchKey ~= "" then
+			local found = string.find(str, batchKey, 1, true)
+			while found do
+				start = found + #batchKey - 1
+				found = string.find(str, batchKey, start + 1, true)
+			end
+		end
+
+		local current = string.sub(str, start + 1)
+		local spaces = string.match(current, "^%s*")
+		return string.sub(str, 1, start) .. spaces, string.sub(current, #spaces + 1)
+	end
+
+	local function highlight()
+		local list, choices = getActiveList()
+
+		--// keep it in view when moving with the arrow keys
+		local height = list.AbsoluteSize.Y
+		if #choices > 0 and height > 0 then
+			local y = selected * ROW_HEIGHT
+			local canvasY = list.CanvasPosition.Y
+			if y < canvasY then
+				list.CanvasPosition = Vector2.new(0, y)
+			elseif y + ROW_HEIGHT > canvasY + height then
+				list.CanvasPosition = Vector2.new(0, y + ROW_HEIGHT - height)
+			end
+		end
+		renderLists()
+	end
+
+	function pick(choice)
+		text:CaptureFocus()
+		text.Text = choice[1]
+		text.CursorPosition = choice[2]
+	end
+
+	--// what comes after the cursor, minus the rest of the word being completed
+	--// the last arg can have spaces in it, so it runs up to the next comma or batch instead
+	local function getTail(str, cursor, lastArg)
+		local tail = string.sub(str, cursor)
+		local stop
+		for _, key in {if lastArg then "" else splitKey, ",", batchKey} do
+			local found = type(key) == "string" and key ~= "" and string.find(tail, key, 1, true)
+			if found and (not stop or found < stop) then
+				stop = found
+			end
+		end
+		if not stop then
+			return ""
+		end
+		--// keep the spacing before a batch key, e.g. "bob | :ff me"
+		while lastArg and stop > 1 and string.find(string.sub(tail, stop - 1, stop - 1), "%s") do
+			stop -= 1
+		end
+		return string.sub(tail, stop)
+	end
+
+	--// {completed text .. tail, cursor right after the completed part}
+	local function makeChoice(completed, tail)
+		if string.sub(completed, -#splitKey) == splitKey and string.sub(tail, 1, #splitKey) == splitKey then
+			tail = string.sub(tail, #splitKey + 1)
+		end
+		return {completed .. tail, #completed + 1}
+	end
+
+	local function addEntry(list, display, choice)
+		local data = listData[list]
+		table.insert(data.choices, choice)
+		table.insert(data.displays, display)
+	end
+
+	--// Splits like the server does, skipping empty bits between repeated split keys
+	--// Returns {text, start} for each part; the last part is kept even if it's empty
+	local function splitArgs(str)
+		local parts = {}
+		local pos = 1
+		while true do
+			local s, e = string.find(str, splitKey, pos, true)
+			local piece = string.sub(str, pos, if s then s - 1 else #str)
+			if piece ~= "" or not s then
+				table.insert(parts, {piece, pos})
+			end
+			if not s then
+				break
+			end
+			pos = e + 1
+		end
+		return parts
+	end
+
+	--// fills both lists for whatever is before the cursor; picking keeps what's after it
+	local function updateSuggestions(current, cursor)
+		clearLists()
+		selected = 0
+
+		local prefixText = string.sub(current, 1, cursor - 1)
+		local tail = getTail(current, cursor)
+		lastPrefix = prefixText
+
+		local before, segment = splitBatch(prefixText)
+		local parts = splitArgs(segment)
+		local typedCmd = string.lower(toMainPrefix(parts[1][1]))
+		local lowerSegment = string.lower(toMainPrefix(segment))
+		--// args already typed after the command, kept when picking a different command
+		local typedArgs = string.sub(segment, parts[1][2] + #parts[1][1])
+		local selectedCmd, selectedHead
+
+		--// exact match first, then ones starting with what was typed, then ones containing it
+		local exact, starts, contains = {}, {}, {}
+		for _, cmd in commands do
+			local v, head, lowerHead, lowerV = cmd[1], cmd[2], cmd[3], cmd[4]
+
+			if not selectedCmd and lowerHead == typedCmd then
+				selectedCmd, selectedHead = v, head
+			end
+
+			if lowerHead == typedCmd then
+				table.insert(exact, cmd)
+			elseif string.sub(lowerV, 1, #lowerSegment) == lowerSegment then
+				table.insert(starts, cmd)
+			elseif typedCmd ~= "" and string.find(lowerHead, typedCmd, 1, true) then
+				table.insert(contains, cmd)
+			end
+		end
+
+		--// tab only completes args once a real command has been typed
+		typingArgs = #parts > 1 and selectedCmd ~= nil
+
+		for _, bucket in {exact, starts, contains} do
+			for _, cmd in bucket do
+				local v, head = cmd[1], cmd[2]
+				local rest = if typedArgs ~= "" then typedArgs elseif #v > #head then splitKey else ""
+				addEntry(scroll, v, makeChoice(before .. head .. rest, tail))
+			end
+		end
+
+		if selectedCmd and #parts > 1 then
+			local args = {}
+			for arg in string.gmatch(string.sub(selectedCmd, #selectedHead + 1), "%b<>") do
+				table.insert(args, string.sub(arg, 2, -2))
+			end
+
+			--// the last arg gets the rest of the message, so "Really r" is still one arg
+			local argIndex = math.min(#parts - 1, #args)
+			if argIndex > 0 then
+				local provided = string.sub(segment, parts[argIndex + 1][2])
+				local textBefore = string.sub(prefixText, 1, #prefixText - #provided)
+				while string.sub(textBefore, -#splitKey * 2) == splitKey .. splitKey do
+					textBefore = string.sub(textBefore, 1, -#splitKey - 1)
+				end
+				local isLast = argIndex == #args
+				local argTail = getTail(current, cursor, isLast)
+				local after = if isLast or string.sub(argTail, 1, 1) == "," then "" else splitKey
+
+				for _, v in UI.Autocomplete(provided, args[argIndex]) do
+					if isLast or not string.find(v, splitKey, 1, true) then
+						addEntry(autoList, v, makeChoice(textBefore .. v .. after, argTail))
+					end
+				end
+			end
+		end
+
+		local num, aNum = #cmdChoices, #argChoices
+		if num > 0 and not scrollOpen then
+			scrollOpenTween:Play()
+			scroll.Visible = true
+			autoList.Visible = true
+			scrollOpen = true
+		end
+
+		frame.Size = UDim2.new(1, 0, 0, math.clamp((math.max(num, aNum) * 20) + 40, 40, 140))
+		scroll.CanvasSize = UDim2.fromOffset(0, num * 20)
+		autoList.CanvasSize = UDim2.fromOffset(0, aNum * 20)
+		scroll.CanvasPosition = Vector2.zero
+		autoList.CanvasPosition = Vector2.zero
+		highlight()
+	end
+
+	local function clearSuggestions()
+		scrollCloseTween:Play()
+		scroll.Visible = false
+		autoList.Visible = false
+		scrollOpen = false
+		clearLists()
+		selected = 0
+		typingArgs = false
+		renderLists()
+		scroll.CanvasSize = UDim2.new()
+		autoList.CanvasSize = UDim2.new()
+		lastPrefix = nil
+	end
+
+	--// waits a frame so CursorPosition has caught up with the new text
+	local refreshQueued = false
+	local function queueRefresh()
+		if refreshQueued then
+			return
+		end
+		refreshQueued = true
+		task.defer(function()
+			refreshQueued = false
+			if not opened then
+				return
+			end
+
+			local current = text.Text
+			if current == "" then
+				clearSuggestions()
+				return
+			end
+
+			local cursor = text.CursorPosition
+			if cursor < 1 or cursor > #current + 1 then
+				cursor = #current + 1
+			end
+			updateSuggestions(current, cursor)
+		end)
+	end
+
+	local lastText = ""
 	text:GetPropertyChangedSignal("Text"):Connect(function()
-		if text.Text ~= "" and opened then
-			local tabWhiteSpace = "	"
-			if string.sub(text.Text, string.len(text.Text)) == tabWhiteSpace then
-				if autoList:FindFirstChild("Entry 0") then
-					local args = string.split(text.Text, splitKey)
-					args[#args] = nil
-					local textWithoutLastArg = table.concat(args, splitKey)
+		local current = text.Text
+		local previous = lastText
+		lastText = current
+		if not opened then
+			return
+		end
 
-					if textWithoutLastArg ~= "" then
-						textWithoutLastArg ..= splitKey
-					end
+		local tabPos = string.find(current, "\t", 1, true)
+		if not tabPos then
+			queueRefresh()
+			return
+		end
 
-					text.Text = textWithoutLastArg .. autoList["Entry 0"].Text .. " "
-				elseif scroll:FindFirstChild("Entry 0") then
-					text.Text = string.split(scroll["Entry 0"].Text, "<")[1]
-				end
+		--// tab over a selection replaces it, so put it back and complete from the end of it
+		local replaced = #previous - #current + 1
+		local clean = string.gsub(current, "\t", "")
+		if replaced > 0 and not string.find(current, "\t", tabPos + 1, true)
+			and string.sub(previous, 1, tabPos - 1) == string.sub(current, 1, tabPos - 1)
+			and string.sub(previous, tabPos + replaced) == string.sub(current, tabPos + 1)
+		then
+			clean = previous
+			tabPos += replaced
+		elseif #current ~= #previous + 1 or string.find(current, "\t", tabPos + 1, true) then
+			--// pasted tabs are just removed, only a single typed one picks
+			text.Text = clean
+			return
+		end
 
-				text.CursorPosition = string.len(text.Text) + 1
-				text.Text = string.gsub(text.Text, tabWhiteSpace, "")
+		--// tab picks the highlighted entry; if the cursor moved since the list was made, redo it for where the cursor is now
+		if string.sub(clean, 1, tabPos - 1) ~= lastPrefix and clean ~= "" then
+			updateSuggestions(clean, tabPos)
+		end
+
+		local _, choices = getActiveList()
+		local choice = choices[selected + 1] or {clean, tabPos}
+		text.Text = choice[1]
+		text.CursorPosition = choice[2]
+	end)
+
+	local holdId = 0
+	local heldKey
+
+	local function moveSelection(step)
+		local cursor = text.CursorPosition
+		local current = text.Text
+
+		--// cursor moved without typing, so show suggestions for where it is now first
+		if current ~= "" and cursor >= 1 and string.sub(current, 1, cursor - 1) ~= lastPrefix then
+			updateSuggestions(current, cursor)
+			step = 0
+		end
+
+		local _, choices = getActiveList()
+		if #choices == 0 then
+			return
+		end
+
+		selected = (selected + step) % #choices
+		highlight()
+
+		task.defer(function()
+			text.CursorPosition = cursor
+		end)
+	end
+
+	--// up/down arrows move through the suggestions (hold to keep going), tab picks the highlighted one
+	gTable.BindEvent(service.UserInputService.InputBegan, function(inputObject: InputObject)
+		local key = inputObject.KeyCode
+		if not opened or not text:IsFocused() or (key ~= Enum.KeyCode.Up and key ~= Enum.KeyCode.Down) then
+			return
+		end
+
+		local step = if key == Enum.KeyCode.Down then 1 else -1
+		heldKey = key
+		holdId += 1
+		local id = holdId
+		moveSelection(step)
+
+		task.spawn(function()
+			task.wait(0.35)
+			while holdId == id and opened and text:IsFocused() and service.UserInputService:IsKeyDown(key) do
+				moveSelection(step)
+				task.wait(0.05)
 			end
-			scroll:ClearAllChildren()
-			autoList:ClearAllChildren()
+		end)
+	end)
 
-			local nText = text.Text
-			local fullCmdStr = string.match(nText, `.*{batchKey}([^']+)`)
-			if fullCmdStr then
-				nText = string.match(fullCmdStr, "^%s*(.-)%s*$")
-			end
-
-			local num = 0
-			local selectedCmd = ""
-			for _, v in commands do
-				local cmdName = string.match(string.lower(nText), `^(.-){splitKey}`) or string.lower(nText)
-				if string.sub(string.lower(v), 1, #nText) == string.lower(nText) or string.find(string.lower(v), cmdName, 1, true) then
-					selectedCmd = v
-					if not scrollOpen then
-						scrollOpenTween:Play()
-						--frame.Size = UDim2.new(1,0,0,140)
-						scroll.Visible = true
-						autoList.Visible = true
-						scrollOpen = true
-					end
-					local b = entry:Clone()
-					b.Visible = true
-					b.Parent = scroll
-					b.Text = v
-					b.Name = `Entry {num}`
-					b.Position = UDim2.fromOffset(0, 20*num)
-					b.MouseButton1Down:Connect(function()
-						text.Text = b.Text
-						text:CaptureFocus()
-					end)
-					num += 1
-				end
-			end
-
-			local aNum = 0
-			local fullSplit = string.split(nText, splitKey)
-			if num > 0 and #fullSplit > 1 then
-				local provided = string.match(nText, `.+{splitKey}(.*)$`)
-				local selectedSplit = string.split(selectedCmd, splitKey)
-
-				local arg = selectedSplit[#fullSplit]
-				for _, v in UI.Autocomplete(provided, arg) do
-					local new = entry:Clone()
-					new.Text = v
-					new.Name = `Entry {aNum}`
-					new.TextXAlignment = "Right"
-					new.Visible = true
-					new.Parent = autoList
-					new.Position = UDim2.new(0, 0, 0, 20 * aNum)
-					new.MouseButton1Down:Connect(function()
-						local args = string.split(text.Text, splitKey)
-						args[#args] = nil
-						
-						local textWithoutLastArg = table.concat(args, splitKey)
-						if textWithoutLastArg ~= "" then
-							textWithoutLastArg ..= splitKey
-						end
-						
-						text.Text = textWithoutLastArg .. tostring(v) .. " "
-						text.CursorPosition = #text.Text + 1
-						text:CaptureFocus()
-					end)
-
-					aNum += 1
-				end
-			end
-
-			frame.Size = UDim2.new(1, 0, 0, math.clamp((math.max(num, aNum) * 20) + 40, 40, 140))
-			scroll.CanvasSize = UDim2.fromOffset(0, num * 20)
-		elseif text.Text == "" and opened then
-			scrollCloseTween:Play()
-			--service.SafeTweenSize(frame,UDim2.new(1,0,0,40), nil, nil,0.3, nil,function() if scrollOpen then frame.Size = UDim2.new(1,0,0,140) end end)
-			scroll.Visible = false
-			autoList.Visible = false
-			scrollOpen = false
-			scroll:ClearAllChildren()
-			scroll.CanvasSize = UDim2.new()
+	gTable.BindEvent(service.UserInputService.InputEnded, function(inputObject: InputObject)
+		if inputObject.KeyCode == heldKey then
+			heldKey = nil
+			holdId += 1
 		end
 	end)
 

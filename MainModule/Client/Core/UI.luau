@@ -43,6 +43,7 @@ return function(Vargs, GetEnv)
 
 	local Anti, Core, Functions, Process, Remote, UI, Variables, Deps
 	local TrackTask
+	local specialPrefix
 	local function Init()
 		UI = client.UI;
 		Anti = client.Anti;
@@ -59,16 +60,213 @@ return function(Vargs, GetEnv)
 	end
 
 	local function RunLast()
-		UI.DefaultTheme = Remote.Get("Setting","DefaultTheme");
+		local settings = Remote.Get("Setting", {"DefaultTheme", "SpecialPrefix"}) or {}
+		specialPrefix = settings.SpecialPrefix or ""
+		UI.DefaultTheme = settings.DefaultTheme;
 		UI.RunLast = nil;
 	end
 
-	local function TruncatedCompare(s1: str, s2: str)
-		local minLength = math.min(string.len(s1), string.len(s2))
-		local s1Truncated = string.sub(s1, 1, minLength)
-		local s2Truncated = string.sub(s2, 1, minLength)
-		return s1Truncated == s2Truncated
-	end 
+	--// Autocomplete
+	local PLAYER_SELECTORS = {"me", "all", "others", "random", "admins", "nonadmins", "friends"}
+	local STATE_WORDS = {on = true, off = true, ["true"] = true, ["false"] = true, yes = true, no = true}
+
+	local brickColorNames
+	local materialNames
+
+	local function getBrickColorNames(): {string}
+		if not brickColorNames then
+			brickColorNames = {}
+			--// invalid numbers fall back to the default color, so only keep ones that round trip
+			for i = 1, 1032 do
+				local color = BrickColor.new(i)
+				if color.Number == i then
+					table.insert(brickColorNames, color.Name)
+				end
+			end
+			table.sort(brickColorNames)
+		end
+		return brickColorNames
+	end
+
+	local function getMaterialNames(): {string}
+		if not materialNames then
+			materialNames = {}
+			for _, material in Enum.Material:GetEnumItems() do
+				table.insert(materialNames, material.Name)
+			end
+			table.sort(materialNames)
+		end
+		return materialNames
+	end
+
+	local function getStatNames(): {string}
+		local stats, seen = {}, {}
+		for _, plr in service.Players:GetPlayers() do
+			local leaderstats = plr:FindFirstChild("leaderstats")
+			if leaderstats then
+				for _, stat in leaderstats:GetChildren() do
+					if not seen[stat.Name] then
+						seen[stat.Name] = true
+						table.insert(stats, stat.Name)
+					end
+				end
+			end
+		end
+		table.sort(stats)
+		return stats
+	end
+
+	--// {arg name pattern, what it completes to, patterns that rule it out}, checked in order
+	local ARG_KINDS = {
+		{"colou?r", getBrickColorNames, {"color3"}},
+		{"player", "players", {"id", "count", "amount", "num"}},
+		{"^user", "players", {"id", "input"}},
+		{"^target$", "players"},
+		{"team", "teams"},
+		{"material", getMaterialNames},
+		{"^stat$", getStatNames},
+		{"^stat%s*name$", getStatNames},
+	}
+
+	--// Splits "a/b/c" into {"a", "b", "c"}, or nil if it isn't a plain list of words
+	local function splitOptions(str: string): {string}?
+		str = string.match(str, "^%s*(.-)%s*$")
+		if not string.find(str, "^[%w_%-]+/[%w_%-/]*[%w_%-]$") or string.find(str, "//", 1, true) then
+			return nil
+		end
+		return string.split(str, "/")
+	end
+
+	--// Works out what kind of value a command argument takes from its name, e.g. "player", "brickcolor?" or "type? (errors/warnings)"
+	--// Returns the kind ("players", "teams" or "options") and the options if there are any
+	local function getArgKind(arg: string): (string?, {string}?)
+		local rawName = string.match(string.gsub(arg, "%b()", ""), "^%s*(.-)[%s%?]*$")
+		local name = string.lower(rawName)
+
+		for inner in string.gmatch(arg, "%((.-)%)") do
+			local lowerInner = string.lower(inner)
+			if string.find(lowerInner, "default:%s*true") or string.find(lowerInner, "default:%s*false") then
+				return "options", {"true", "false"}
+			end
+
+			local options = splitOptions((string.gsub(inner, "%b[]", "")))
+			if options then
+				return "options", options
+			end
+		end
+
+		local options = splitOptions(rawName)
+		if options then
+			local onlyStates = true
+			for _, option in options do
+				if not STATE_WORDS[string.lower(option)] then
+					onlyStates = false
+					break
+				end
+			end
+			if onlyStates then
+				return "options", options
+			end
+		end
+
+		for _, entry in ARG_KINDS do
+			local pattern, kind, except = entry[1], entry[2], entry[3]
+			local excluded = false
+			for _, exclude in except or {} do
+				if string.find(name, exclude) then
+					excluded = true
+					break
+				end
+			end
+			if string.find(name, pattern) and not excluded then
+				if type(kind) == "function" then
+					return "options", kind()
+				end
+				return kind
+			end
+		end
+
+		return nil
+	end
+
+	--// Adds every candidate that is, starts with or (failing that) contains what was typed, in that order
+	--// Candidates are {value, ...other text it can be found by}
+	local function findMatches(candidates: {{string}}, typed: string, prefix: string, skip: {[string]: boolean}?): {string}
+		typed = string.lower(typed)
+		local exact, starts, contains, seen = {}, {}, {}, {}
+
+		for _, candidate in candidates do
+			local value = candidate[1]
+			local lowerValue = string.lower(value)
+			if seen[lowerValue] or (skip and skip[lowerValue]) then
+				continue
+			end
+
+			local found
+			for _, key in candidate do
+				key = string.lower(key)
+				if key == typed then
+					found = exact
+					break
+				elseif string.sub(key, 1, #typed) == typed then
+					found = starts
+				elseif not found and #typed > 1 and string.find(key, typed, 1, true) then
+					found = contains
+				end
+			end
+
+			if found then
+				seen[lowerValue] = true
+				table.insert(found, prefix .. value)
+			end
+		end
+
+		table.move(starts, 1, #starts, #exact + 1, exact)
+		table.move(contains, 1, #contains, #exact + 1, exact)
+		return exact
+	end
+
+	--// Suggestions for one entry in a comma separated player list
+	local function getPlayerMatches(typed: string, before: string, skip: {[string]: boolean}): {string}
+		local first = string.sub(typed, 1, 1)
+		local marker = if first == "%" or first == "-" or first == "@" then first else ""
+
+		--// only skip entries already listed with the same marker, e.g. %red skips red when typing %
+		local markedSkip = {}
+		for listed in skip do
+			if string.sub(listed, 1, #marker) == marker and (marker ~= "" or not string.find(listed, "^[%%%-@]")) then
+				markedSkip[string.sub(listed, #marker + 1)] = true
+			end
+		end
+		before ..= marker
+		typed = string.sub(typed, #marker + 1)
+
+		local candidates = {}
+		if marker == "%" then
+			for _, team in service.Teams:GetTeams() do
+				table.insert(candidates, {team.Name})
+			end
+			return findMatches(candidates, typed, before, markedSkip)
+		end
+
+		--// selectors go first so they still show in big servers
+		if marker ~= "@" then
+			local selectorPrefix = specialPrefix or ""
+			for _, selector in PLAYER_SELECTORS do
+				table.insert(candidates, {selectorPrefix .. selector})
+			end
+		end
+
+		local players = service.Players:GetPlayers()
+		table.sort(players, function(a, b)
+			return string.lower(a.Name) < string.lower(b.Name)
+		end)
+		for _, plr in players do
+			table.insert(candidates, {plr.Name, plr.DisplayName})
+		end
+
+		return findMatches(candidates, typed, before, markedSkip)
+	end
 
 	getfenv().client = nil
 	getfenv().service = nil
@@ -555,20 +753,46 @@ return function(Vargs, GetEnv)
 			return gTable,gIndex
 		end;
 
-		Autocomplete = function(provided: string, arg: string)
-			local matches = {}
-			if not provided or not arg then
-				return matches
+		--// Suggestions for an argument, e.g. Autocomplete("me,bo", "player") -> {"me,bob"}
+		Autocomplete = function(provided: string, arg: string): {string}
+			if type(provided) ~= "string" or type(arg) ~= "string" then
+				return {}
 			end
 
-			for _, player in service.Players:GetPlayers() do
-				local name = player.Name
-				if provided == "$" or TruncatedCompare(string.lower(name), string.lower(provided)) then
-					table.insert(matches, name)
+			local kind, options = getArgKind(arg)
+			if not kind then
+				return {}
+			end
+
+			--// players and teams can be given as a comma separated list, only complete the last one
+			local before, typed = "", provided
+			local skip = {}
+			if kind ~= "options" then
+				before, typed = string.match(provided, "^(.*,)(.-)$")
+				if before then
+					for listed in string.gmatch(string.lower(before), "([^,]+)") do
+						skip[listed] = true
+					end
+				else
+					before, typed = "", provided
 				end
 			end
 
-			return matches
+			if kind == "players" then
+				return getPlayerMatches(typed, before, skip)
+			elseif kind == "teams" then
+				local candidates = {}
+				for _, team in service.Teams:GetTeams() do
+					table.insert(candidates, {team.Name})
+				end
+				return findMatches(candidates, typed, before, skip)
+			end
+
+			local candidates = table.create(#options)
+			for _, option in options do
+				table.insert(candidates, {option})
+			end
+			return findMatches(candidates, typed, "", nil)
 		end;
 	}
 
