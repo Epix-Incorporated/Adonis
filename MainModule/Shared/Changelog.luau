@@ -5,6 +5,7 @@ return {
 	"";
 	"[v288 2026-xx-xx xx:xx UTC] @Maintainer";
 	"Remove name spoofing check completely";
+	"(Git/Keergz) Fix Modern and ModernLight notification buttons erroring (#2237)";
 	"(Git/DrewBokman) Add new parameter to :serverlogs to filter by log type (#2230)";
 	"(Git/ostrichman1) Make creator in unpublished games receive place owner admin (#2222)";
 	"";
