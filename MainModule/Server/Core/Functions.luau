@@ -1475,7 +1475,6 @@ return function(Vargs, GetEnv)
 			if useMagicChars==nil then useMagicChars = true end
 
 			local tab = {}
-			local str = ""
 
 			local spat, epat, escquotpat, buf, quoted = [=[^(['"])]=], [=[(['"])$]=], [=[(\(['"]))]=], nil, nil
 
@@ -1491,7 +1490,7 @@ return function(Vargs, GetEnv)
 				keyPattern = "%S+" -- If the key is a whitespace character, use any whitespace character as the pattern
 			end
 
-			for arg in string.gmatch(msg, keyPattern) do
+			for start, arg in string.gmatch(msg, `()({keyPattern})`) do
 				local squoted = string.match(arg, spat)
 				local equoted = string.match(arg, epat)
 				local escaped = string.match(arg, [=[(\*)['"]$]=])
@@ -1499,7 +1498,7 @@ return function(Vargs, GetEnv)
 				if #tab>=num then
 					break
 				elseif #tab>=num-1 then
-					table.insert(tab,string.sub(msg,#str+1,#msg))
+					table.insert(tab,string.sub(msg,start,#msg))
 					continue
 				end
 
@@ -1513,7 +1512,6 @@ return function(Vargs, GetEnv)
 
 				if not buf then
 					local result = string.gsub(string.gsub(string.gsub(arg, spat, ""), epat, ""), escquotpat, "%2")
-					str ..= result .. key
 					table.insert(tab,result)
 				end
 			end
