@@ -3417,7 +3417,12 @@ return function(Vargs, env)
 
 						--// Handle respawn and repositioning
 						local newChar, newHumanoid, newPrimary;
-						task.delay(0.1, pcall, p.LoadCharacter, p)
+						task.delay(0.1, function()
+							pcall(function()
+								p:ClearCachedAvatarAppearance()
+								p:LoadCharacterAsync()
+							end)
+						end)
 						if ev then ev:Disconnect() end
 
 						--// Reposition if possible
@@ -3428,7 +3433,7 @@ return function(Vargs, env)
 								wait(); -- Let it finish loading character contents
 
 								newHumanoid = newChar:FindFirstChildOfClass("Humanoid");
-								newPrimary = newChar.PrimaryPart or (newHumanoid and newHumanoid.RootPart) or oChar:FindFirstChild("HumanoidRootPart");
+								newPrimary = newChar.PrimaryPart or (newHumanoid and newHumanoid.RootPart) or newChar:FindFirstChild("HumanoidRootPart");
 
 								local forcefield = newChar:FindFirstChildOfClass("ForceField")
 								if forcefield then
@@ -3466,6 +3471,7 @@ return function(Vargs, env)
 			Function = function(plr: Player, args: {string})
 				for _, v in service.GetPlayers(plr, args[1]) do
 					if v.Character then
+						v:ClearCachedAvatarAppearance()
 						local hum = v.Character:FindFirstChildOfClass("Humanoid")
 						if hum then
 							hum.Health = 0
@@ -3486,7 +3492,10 @@ return function(Vargs, env)
 			Function = function(plr: Player, args: {string})
 				for _, v in service.GetPlayers(plr, args[1]) do
 					task.defer(function()
-						pcall(v.LoadCharacter, v)
+						pcall(function()
+							v:ClearCachedAvatarAppearance()
+							v:LoadCharacterAsync()
+						end)
 						Remote.Send(v, "Function", "SetView", "reset")
 					end)
 				end

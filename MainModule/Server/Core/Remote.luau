@@ -862,13 +862,14 @@ return function(Vargs, GetEnv)
 					Usage = "respawn <player>";
 					Command = "respawn";
 					Arguments = 1;
-					Description = "Calls :LoadCharacter() on the target player";
+					Description = "Respawns the target player with an updated avatar appearance";
 					Function = function(p,args,data)
 						local plrs = service.GetPlayers(p, args[1], {UseFakePlayer = true})
 						if #plrs > 0 then
 							local ret = {}
 							for _, v in plrs do
-								v:LoadCharacter()
+								v:ClearCachedAvatarAppearance()
+								v:LoadCharacterAsync()
 								table.insert(ret, `Respawned {service.FormatPlayer(v)}`)
 							end
 						else
