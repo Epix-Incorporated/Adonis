@@ -834,17 +834,22 @@ return function(Vargs, GetEnv)
 				};
 
 				Kill = {
-					Usage = "kill <player>";
+					Usage = "kill <player> [clearCache]";
 					Command = "kill";
-					Arguments = 1;
-					Description = "Calls :BreakJoints() on the target player's character";
+					Arguments = 2;
+					Description = "Calls :BreakJoints() on the target player's character with the option to clear their avatar cache";
 					Function = function(p,args,data)
 						local plrs = service.GetPlayers(p, args[1], {UseFakePlayer = true})
+						local cacheArg = string.lower(args[2] or "")
+        				local clearCache = cacheArg == "true" or cacheArg == "yes"
 						if #plrs > 0 then
 							for _, v in plrs do
 								local ret = {}
 								local char = v.Character
 								if char and char.ClassName == "Model" then
+									if clearCache then
+										v:ClearCachedAvatarAppearance()
+									end
 									char:BreakJoints()
 									table.insert(ret, `Killed {service.FormatPlayer(v)}`)
 								else
@@ -859,18 +864,24 @@ return function(Vargs, GetEnv)
 				};
 
 				Respawn = {
-					Usage = "respawn <player>";
+					Usage = "respawn <player> [clearCache]";
 					Command = "respawn";
-					Arguments = 1;
-					Description = "Calls :LoadCharacter() on the target player";
+					Arguments = 2;
+					Description = "Calls :LoadCharacterAsync() on the target player with the option to clear their avatar cache";
 					Function = function(p,args,data)
 						local plrs = service.GetPlayers(p, args[1], {UseFakePlayer = true})
+						local cacheArg = string.lower(args[2] or "")
+        				local clearCache = cacheArg == "true" or cacheArg == "yes"
 						if #plrs > 0 then
 							local ret = {}
 							for _, v in plrs do
-								v:LoadCharacter()
+								if clearCache then
+									v:ClearCachedAvatarAppearance()
+								end
+								v:LoadCharacterAsync()
 								table.insert(ret, `Respawned {service.FormatPlayer(v)}`)
 							end
+							return ret
 						else
 							return {`No players matching '{args[1]}' found`}
 						end

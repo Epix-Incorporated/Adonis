@@ -3378,11 +3378,13 @@ return function(Vargs, env)
 		Refresh = {
 			Prefix = Settings.Prefix;
 			Commands = {"refresh", "ref"};
-			Args = {"player"};
+			Args = {"player", "clearcache? (default: false)"};
 			Description = "Refreshes the target player(s)'s character";
 			Category = "Character";
 			AdminLevel = "Moderators";
 			Function = function(plr: Player, args: {string})
+				local cacheArg = string.lower(args[2] or "")
+        		local clearCache = cacheArg == "true" or cacheArg == "yes"
 				for i, p in service.GetPlayers(plr, args[1]) do
 					task.defer(function()
 						local oChar = p.Character;
@@ -3417,7 +3419,14 @@ return function(Vargs, env)
 
 						--// Handle respawn and repositioning
 						local newChar, newHumanoid, newPrimary;
-						task.delay(0.1, pcall, p.LoadCharacter, p)
+						task.delay(0.1, function()
+							pcall(function()
+								if clearCache then
+									p:ClearCachedAvatarAppearance()
+								end
+								p:LoadCharacterAsync()
+							end)
+						end)
 						if ev then ev:Disconnect() end
 
 						--// Reposition if possible
@@ -3428,7 +3437,7 @@ return function(Vargs, env)
 								wait(); -- Let it finish loading character contents
 
 								newHumanoid = newChar:FindFirstChildOfClass("Humanoid");
-								newPrimary = newChar.PrimaryPart or (newHumanoid and newHumanoid.RootPart) or oChar:FindFirstChild("HumanoidRootPart");
+								newPrimary = newChar.PrimaryPart or (newHumanoid and newHumanoid.RootPart) or newChar:FindFirstChild("HumanoidRootPart");
 
 								local forcefield = newChar:FindFirstChildOfClass("ForceField")
 								if forcefield then
@@ -3459,13 +3468,18 @@ return function(Vargs, env)
 		Kill = {
 			Prefix = Settings.Prefix;
 			Commands = {"kill"};
-			Args = {"player"};
+			Args = {"player", "clearcache? (default: false)"};
 			Description = "Kills the target player(s)";
 			Category = "Character";
 			AdminLevel = "Moderators";
 			Function = function(plr: Player, args: {string})
+				local cacheArg = string.lower(args[2] or "")
+        		local clearCache = cacheArg == "true" or cacheArg == "yes"
 				for _, v in service.GetPlayers(plr, args[1]) do
 					if v.Character then
+						if clearCache then
+							v:ClearCachedAvatarAppearance()
+						end
 						local hum = v.Character:FindFirstChildOfClass("Humanoid")
 						if hum then
 							hum.Health = 0
@@ -3479,14 +3493,21 @@ return function(Vargs, env)
 		Respawn = {
 			Prefix = Settings.Prefix;
 			Commands = {"respawn", "re", "reset", "res"};
-			Args = {"player"};
+			Args = {"player", "clearcache? (default: false)"};
 			Description = "Respawns the target player(s)";
 			Category = "Character";
 			AdminLevel = "Moderators";
 			Function = function(plr: Player, args: {string})
+				local cacheArg = string.lower(args[2] or "")
+        		local clearCache = cacheArg == "true" or cacheArg == "yes"
 				for _, v in service.GetPlayers(plr, args[1]) do
 					task.defer(function()
-						pcall(v.LoadCharacter, v)
+						pcall(function()
+							if clearCache then
+								v:ClearCachedAvatarAppearance()
+							end
+							v:LoadCharacterAsync()
+						end)
 						Remote.Send(v, "Function", "SetView", "reset")
 					end)
 				end
