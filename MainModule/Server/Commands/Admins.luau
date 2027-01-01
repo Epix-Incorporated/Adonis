@@ -398,7 +398,8 @@ return function(Vargs, env)
 					end
 				elseif sub == "remove" then
 					if args[2] then
-						for i, v in Variables.Whitelist.Lists.Settings do
+						for i = #Variables.Whitelist.Lists.Settings, 1, -1 do
+							local v = Variables.Whitelist.Lists.Settings[i]
 							if string.sub(string.lower(v), 1,#args[2]) == string.lower(args[2])then
 								table.remove(Variables.Whitelist.Lists.Settings,i)
 								Functions.Hint(`Removed {v} from the whitelist`, {plr})
@@ -898,7 +899,8 @@ return function(Vargs, env)
 						if string.lower(args[2]) == "all" then
 							PlayerData.AdminNotes = {}
 						else
-							for k, m in PlayerData.AdminNotes do
+							for k = #PlayerData.AdminNotes, 1, -1 do
+								local m = PlayerData.AdminNotes[k]
 								if string.sub(string.lower(m), 1, #args[2]) == string.lower(args[2]) then
 									Functions.Hint(`Removed {service.FormatPlayer(v)} Note {m}`, {plr})
 									table.remove(PlayerData.AdminNotes, k)
