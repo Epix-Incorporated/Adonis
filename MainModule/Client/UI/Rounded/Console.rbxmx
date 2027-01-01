@@ -393,7 +393,7 @@ return function(data, env)
 			time,
 			style or Enum.EasingStyle.Linear,
 			direction or Enum.EasingDirection.InOut
-		), goal)
+			), goal)
 
 		tween:Play() -- also stops the previous animation of the same properties
 		if time <= 0 then
@@ -833,7 +833,7 @@ return function(data, env)
 		if lower:find("name/hide") or lower:find("name/'hide'") then
 			return options
 		end
-		
+
 		-- Exception for :place/:forceplace
 		if lower:find("placeid/servername") then
 			return options
@@ -1320,7 +1320,7 @@ return function(data, env)
 
 		selectEntry(lists.Commands["1"])
 	end
-	
+
 	local function isEnteringPlayer(): boolean
 		local argumentIndex = getActiveArgument()
 		local commandData = commands[textData.Command.CommandId]
@@ -1641,7 +1641,7 @@ return function(data, env)
 	local function isInRange(plr: Player | Model): boolean
 		local character = player.Character
 		local targetCharacter = getCharacter(plr)
-		
+
 		if not character or not targetCharacter then
 			return false
 		end
@@ -2137,7 +2137,6 @@ return function(data, env)
 			end
 
 			ContentProvider:PreloadAsync(toLoad)
-
 			task.wait()
 		end
 
