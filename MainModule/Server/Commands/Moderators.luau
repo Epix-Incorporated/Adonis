@@ -581,7 +581,8 @@ return function(Vargs, env)
 
 							count += 1
 						else
-							for i, playerWarning in playerWarnings do
+							for i = #playerWarnings, 1, -1 do
+								local playerWarning = playerWarnings[i]
 								if string.match(string.lower(playerWarning.Message), `^{reason}`) then
 									service.Events.PlayerWarningRemoved:Fire(v, playerWarning.Message, plr)
 									table.remove(playerWarnings, i)
@@ -1541,7 +1542,8 @@ return function(Vargs, env)
 			Category = "Camera & Spectating";
 			AdminLevel = "Moderators";
 			Function = function(plr: Player, args: {string})
-				for i, v in Variables.Cameras do
+				for i = #Variables.Cameras, 1, -1 do
+					local v = Variables.Cameras[i]
 					if string.sub(string.lower(v.Name), 1, #args[1]) == string.lower(args[1]) then
 						if v.Brick then
 							v.Brick:Destroy()
