@@ -1130,19 +1130,19 @@ return function(Vargs, env)
 			end
 		};
 
-		iloveyou = {
-			Prefix = "?";
-			Commands = {"iloveyou", "alwaysnear", "alwayswatching"};
-			Args = {};
-			Fun = true;
-			Hidden = true;
-			Description = "I love you. You are mine. Do not fear; I will always be near.";
-			Category = "Fun";
-			AdminLevel = "Players";
-			Function = function(plr: Player, args: {string})
-				Remote.MakeGui(plr, "Effect", {Mode = "lifeoftheparty";})
-			end
-		};
+		-- iloveyou = {
+		-- 	Prefix = "?";
+		-- 	Commands = {"iloveyou", "alwaysnear", "alwayswatching"};
+		-- 	Args = {};
+		-- 	Fun = true;
+		-- 	Hidden = true;
+		-- 	Description = "I love you. You are mine. Do not fear; I will always be near.";
+		-- 	Category = "Fun";
+		-- 	AdminLevel = "Players";
+		-- 	Function = function(plr: Player, args: {string})
+		-- 		Remote.MakeGui(plr, "Effect", {Mode = "lifeoftheparty";})
+		-- 	end
+		-- };
 
 		ifoundyou = {
 			Prefix = Settings.Prefix;
